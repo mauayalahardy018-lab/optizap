@@ -349,7 +349,7 @@ La quinta migración añade barcode opcional y único por tipo de producto. El l
 | Método y ruta | Permisos y entrada | Salida |
 | --- | --- | --- |
 | POST /api/inventory/import | Admin. JSON con csv (UTF-8, coma, hasta 100 filas) y preview booleano | ImportSummary con products, units, value_mxn y preview; lote atómico. Un SKU duplicado devuelve 409. |
-| PATCH /api/inventory/:kind/:id | Admin. price, stock, is_active y updated_at de la última lectura | Producto actualizado. 409 si cambió desde esa lectura. |
+| PATCH /api/inventory/:kind/:id | Admin. Requiere price, stock, is_active y updated_at de la última lectura. Opcionales: barcode (texto de hasta 100 caracteres) e image_url (URL HTTPS o archivo de /catalogo/). Omitir conserva el valor y null lo borra. | Producto actualizado. 409 si cambió desde esa lectura. |
 | POST /api/sales | Admin o vendedor. id UUID de operación e items con kind (frames/lenses), id del producto, quantity 1–999 y price MXN esperado. | 201 con SaleReceipt. PostgreSQL fija el precio, descuenta stock y guarda el ticket en la misma transacción. Repetir la misma solicitud desde la misma cuenta devuelve el ticket existente. |
 | GET /api/sales/:id | UUID del folio. Misma política por operador | SaleReceipt o 404 para folios ausentes o invisibles. |
 | GET /api/sales | Admin ve todas las ventas; vendedor solo las propias | Hasta 50 SaleReceipt recientes, de más nueva a más antigua. |

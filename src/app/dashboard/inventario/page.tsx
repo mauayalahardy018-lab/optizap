@@ -7,6 +7,7 @@ import {
 import { useResource } from "@/components/providers/useResource";
 import type {
   ImportSummary,
+  InventoryAdjustment,
   ProductKind,
   CatalogProduct,
 } from "@/types/database";
@@ -27,6 +28,9 @@ function EditProduct({
       onSubmit={async (e) => {
         e.preventDefault();
         const v = new FormData(e.currentTarget);
+        const barcode = String(v.get("barcode") ?? "").trim() || null;
+        const photo = String(v.get("image_url") ?? "").trim() || null;
+        setMessage("");
         setBusy(true);
         try {
           await requestJson("/api/inventory/" + kind + "/" + p.id, {
@@ -36,7 +40,9 @@ function EditProduct({
               stock: Number(v.get("stock")),
               is_active: v.has("active"),
               updated_at: p.updated_at,
-            }),
+              ...(barcode !== (p.barcode ?? null) && { barcode }),
+              ...(photo !== (p.image_url ?? null) && { image_url: photo }),
+            } satisfies InventoryAdjustment),
           });
           reload();
         } catch (err) {
@@ -68,6 +74,20 @@ function EditProduct({
           min="0"
           required
           defaultValue={p.stock}
+        />
+      </label>
+      <label>
+        Código de barras
+        <input name="barcode" maxLength={100} defaultValue={p.barcode ?? ""} />
+      </label>
+      <label>
+        Fotografía del modelo
+        <input
+          name="image_url"
+          maxLength={2000}
+          list="catalog-photos"
+          defaultValue={p.image_url ?? ""}
+          placeholder="https://… o /catalogo/…"
         />
       </label>
       <label>
@@ -186,7 +206,26 @@ export default function Inventory() {
         </button>
         <p role="status">{msg}</p>
       </section>
-      <h2>Precios y stock</h2>
+      <h2>Productos y existencias</h2>
+      <datalist id="catalog-photos">
+        {[
+          "/catalogo/airdrop.webp",
+          "/catalogo/aviator.webp",
+          "/catalogo/clubmaster.webp",
+          "/catalogo/drivesafe.webp",
+          "/catalogo/eyezen.webp",
+          "/catalogo/ft5401.webp",
+          "/catalogo/holbrook.webp",
+          "/catalogo/jameson.webp",
+          "/catalogo/po0714.webp",
+          "/catalogo/po3007vm.webp",
+          "/catalogo/smartlife.webp",
+          "/catalogo/surface-plate.webp",
+          "/catalogo/varilux.webp",
+        ].map((path) => (
+          <option key={path} value={path} />
+        ))}
+      </datalist>
       <label>
         Tipo
         <select

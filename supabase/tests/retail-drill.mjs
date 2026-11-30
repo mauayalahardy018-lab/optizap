@@ -72,8 +72,8 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
               const updated = await tx.query(
                 "update public." +
                   table +
-                  " set price=$1,stock=$2,is_active=$3 where id=$4 and updated_at=$5 returning *",
-                [body.price, body.stock, body.is_active, id, stamp],
+                  " set price=$1,stock=$2,is_active=$3, image_url=case when $6 then $7 else image_url end, barcode=case when $8 then $9 else barcode end where id=$4 and updated_at=$5 returning *",
+                [body.price, body.stock, body.is_active, id, stamp, "image_url" in body, body.image_url ?? null, "barcode" in body, body.barcode ?? null],
               );
               return updated.rows[0] ?? null;
             }
@@ -134,11 +134,13 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
       .waitFor();
     await page.getByRole("button", { name: "Aplicar lote" }).click();
     await page.getByLabel("Precio MXN").fill("130");
+    await page.getByLabel("Fotografía del modelo").fill("/catalogo/clubmaster.webp");
     await page.getByRole("button", { name: "Guardar", exact: true }).click();
     await page.waitForFunction(
       () =>
         document.querySelector('input[name="price"]')?.defaultValue === "130",
     );
+    assert.equal((await db.query("select image_url from public.frames where sku='DRILL-1'")).rows[0].image_url, "/catalogo/clubmaster.webp");
     await setRole("vendedor");
     await page.goto(origin + "/dashboard/caja");
     await page.waitForFunction(

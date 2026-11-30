@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AuthSessionMissingError, createClient } from "@supabase/supabase-js";
 import type { Database, UserRole } from "../../src/types/database";
+import { adjustStock } from "../../src/services/retail";
 import { createCatalogService } from "../../src/services/catalog";
 import { createAppointmentService } from "../../src/services/appointments";
 import { createPatientService } from "../../src/services/patients";
@@ -349,4 +350,20 @@ test("patient linkage authorizes admin before updating the specific patient",asy
   const result = await createPatientService(admin.db).linkPatient(id,{profile_id:otherId});
   assert.equal(result.profile_id,otherId);
   assert.equal(admin.calls.at(-1)?.url.searchParams.get("id"),"eq."+id);
+});
+
+test("inventory edits preserve omitted images and barcodes and accept explicit clearing", async () => {
+  const { db, calls } = fixture("admin", () => Response.json([{id}]));
+  const input = {price: 25, stock: 1, is_active: true, updated_at: "2026-11-30T00:00:00Z"};
+  await adjustStock(db, "frames", id, input);
+  assert.deepEqual(calls.at(-1)?.body, {price: 25, stock: 1, is_active: true});
+  await adjustStock(db, "frames", id, {...input, barcode: "000129", image_url: "/catalogo/clubmaster.webp"});
+  assert.equal(calls.at(-1)?.body?.barcode, "000129");
+  assert.equal(calls.at(-1)?.body?.image_url, "/catalogo/clubmaster.webp");
+  assert.equal(calls.at(-1)?.url.searchParams.get("updated_at"), "eq." + input.updated_at);
+  await adjustStock(db, "frames", id, {...input, barcode: null, image_url: null});
+  assert.equal(calls.at(-1)?.body?.image_url, null);
+  assert.equal(calls.at(-1)?.body?.barcode, null);
+  await rejects(() => adjustStock(db, "frames", id, {...input, image_url: "invalid"}), "VALIDATION_ERROR");
+  await rejects(() => adjustStock(fixture("vendedor").db, "frames", id, input), "FORBIDDEN");
 });

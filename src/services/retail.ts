@@ -6,6 +6,7 @@ import {
   found,
   invalid,
   number,
+  nullable,
   parse,
   requireProfile,
   ServiceError,
@@ -14,7 +15,7 @@ import {
   type Client,
 } from "./core";
 import { productKind } from "./catalog";
-import type { Json, SaleItem } from "../types/database";
+import type { InventoryAdjustment, Json, SaleItem } from "../types/database";
 
 export async function checkout(db: Client, input: unknown) {
   await requireProfile(db, ["admin", "vendedor"]);
@@ -78,15 +79,19 @@ export async function adjustStock(
 ) {
   await requireProfile(db, ["admin"]);
   uuid(id, "id");
-  const { updated_at, price, stock, is_active } = parse<{
-    updated_at: string;
-    price: number;
-    stock: number;
-    is_active: boolean;
-  }>(
+  const { updated_at, ...changes } = parse<InventoryAdjustment>(
     input,
     {
       updated_at: text(64),
+      barcode: nullable(text(100)),
+      image_url: nullable((value, key) => {
+        const url = text(2000)(value, key) as string;
+        if (/^\/catalogo\/[a-zA-Z0-9_-]+\.(webp|jpg|jpeg|png|avif)$/i.test(url)) return url;
+        if (!URL.canParse(url) || new URL(url).protocol !== "https:") {
+          invalid("Usa una URL HTTPS o una fotografía de /catalogo/.");
+        }
+        return url;
+      }),
       price: decimal(0, 9999999999.99),
       stock: number(0, 2147483647, true),
       is_active: boolean,
@@ -95,7 +100,7 @@ export async function adjustStock(
   );
   const result = await db
     .from(productKind(kind))
-    .update({ price, stock, is_active })
+    .update(changes)
     .eq("id", id)
     .eq("updated_at", updated_at)
     .select("*")

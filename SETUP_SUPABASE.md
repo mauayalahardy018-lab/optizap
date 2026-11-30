@@ -38,6 +38,8 @@ npm ci --prefix supabase/tests
 
 El esquema inicial está diseñado para un proyecto Supabase nuevo. Si el destino ya contiene las tablas del prototipo, revisar y reconciliar primero su esquema y su historial; no aplicar a ciegas el CREATE inicial. Mantener las migraciones ya aplicadas, sin volver a ejecutarlas manualmente.
 
+**Proyecto Optizap existente (comprobado el 30 de noviembre de 2026).** Su historial remoto registra las tres migraciones base con versiones distintas a las de este repositorio, además de tres migraciones de inventario móvil. No aparecen `restrict_patient_links` ni `retail_operations` en ese historial. Para actualizar este proyecto, comparar los objetos y políticas efectivos en una copia de preproducción, preservar las funciones móviles y ensayar solo los cambios faltantes. Los comandos de instalación limpia de abajo corresponden a un proyecto nuevo.
+
 Orden de una instalación nueva:
 
 1. `supabase/migrations/20261117230647_optizap_initial_schema.sql`: tablas, enums, índices, RLS, trigger de perfiles y las seis marcas iniciales.

@@ -197,6 +197,8 @@ export type TablesUpdate<T extends TableName> = Database["public"]["Tables"][T][
 export type ProductKind = "frames" | "lenses";
 export type Product = Tables<"frames"> | Lens;
 export type CatalogProduct = Product & { brand: Brand };
+export type InventoryAdjustment = Pick<Product, "price" | "stock" | "is_active" | "updated_at"> &
+  Partial<Pick<Product, "image_url" | "barcode">>;
 export type FrameInput = Omit<TablesInsert<"frames">, "id" | "created_at" | "updated_at">;
 export type LensInput = Omit<TablesInsert<"lenses">, "id" | "created_at" | "updated_at">;
 export type PatientLinkInput = { profile_id: string | null };
