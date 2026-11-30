@@ -137,3 +137,19 @@ test("Route Handler cookie client persists new session cookies",async t => {
   const result = await client.auth.signInWithPassword({email:user.email,password:"test-password"});
   assert.equal(result.error,null); assert.ok([...jar.keys()].some(name=>name.includes("auth-token")));
 });
+
+test("recovery uses the verifier from the requesting browser and opens the password form", async t => {
+  const jar = new Map<string, string>();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => String(input).includes("/recover")
+    ? Response.json({}) : Response.json(session());
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const client = () => createCookieClient({
+    getAll: () => Array.from(jar, ([name, value]) => ({ name, value })),
+    set: (name, value) => { jar.set(name, value); },
+  }, false, { url: "https://example.supabase.co", key: "public-test-key" });
+  const request = await client().auth.resetPasswordForEmail(user.email);
+  assert.equal(request.error, null);
+  const result = await createAuthService(client(), { siteUrl: "https://optizap.test" }).exchangeCode({code:"emailed-code"});
+  assert.equal(result, "https://optizap.test/recuperar?cambiar=1");
+});

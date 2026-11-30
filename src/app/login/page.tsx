@@ -250,6 +250,7 @@ function LoginFormContent() {
       </form>
 
       <div className="mt-6 border-t border-slate-100 pt-5 text-center text-xs text-slate-600">
+        <Link href="/recuperar" className="mb-3 block underline">Olvidé mi contraseña</Link>
         ¿Aún no tienes cuenta?{" "}
         <Link
           href="/registro"

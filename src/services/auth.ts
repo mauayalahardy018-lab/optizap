@@ -91,7 +91,9 @@ export function createAuthService(db: Client, options: { siteUrl?: string } = {}
         if (result.error?.status === 429) authError(result.error);
         throw new ServiceError("INVALID_CONFIRMATION","El enlace no se puede completar. Ábrelo en el navegador del registro o vuelve a iniciar sesión.",400);
       }
-      return redirect;
+      return "redirectType" in result.data && result.data.redirectType === "recovery"
+        ? confirmationRedirect("/recuperar?cambiar=1", getSiteOrigin(options.siteUrl))
+        : redirect;
     },
   };
 }

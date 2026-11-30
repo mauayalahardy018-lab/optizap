@@ -215,6 +215,8 @@ Factoría `createAuthService(db)` en `src/services/auth.ts`; tipos compartidos A
 | confirmEmail(input) | GET /api/auth/confirm | token_hash, type=email/signup, next? | 303 con cookies al destino canónico |
 | exchangeCode(input) | GET /api/auth/callback | code, next? | 303 tras PKCE; requiere verificador del mismo navegador |
 
+La vista `/recuperar` solicita un correo mediante Supabase Auth. Para un intercambio PKCE de recuperación, el callback redirige a `/recuperar?cambiar=1`. El navegador que inició la solicitud conserva el verificador y el cambio de contraseña requiere una sesión válida.
+
 - AuthLoginResult: `{ user: { id, email } }`. AuthRegisterResult: `{ user: { id, email } | null, requires_email_confirmation: boolean }`; cuando falta confirmar, user es null para no exponer IDs reales/obfuscados ni distinguir cuentas existentes. AuthLogoutResult: `{ signed_out: true }`.
 - No se devuelven tokens, contraseñas ni metadata en JSON. Password no se recorta: login admite 1–128 caracteres y registro 8–128. El endpoint de registro acepta exclusivamente email/password/full_name; el trigger existente de auth.users siempre asigna cliente. No se requiere otra migración de Auth.
 - SITE_URL define el origen de confirmaciones/callback y debe ser un origen http/https sin ruta ni credenciales. next admite únicamente rutas relativas al mismo origen; se valida antes de consumir el enlace. La plantilla de correo recomendada está en supabase/templates/confirmation.html. Ver configuración de correo y URLs en SETUP_SUPABASE.md.
