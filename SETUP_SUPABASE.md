@@ -38,7 +38,7 @@ npm ci --prefix supabase/tests
 
 El esquema inicial está diseñado para un proyecto Supabase nuevo. Si el destino ya contiene las tablas del prototipo, revisar y reconciliar primero su esquema y su historial; no aplicar a ciegas el CREATE inicial. Mantener las migraciones ya aplicadas, sin volver a ejecutarlas manualmente.
 
-**Proyecto Optizap existente (comprobado el 30 de noviembre de 2026).** Su historial remoto registra las tres migraciones base con versiones distintas a las de este repositorio, además de tres migraciones de inventario móvil. No aparecen `restrict_patient_links` ni `retail_operations` en ese historial. Para actualizar este proyecto, comparar los objetos y políticas efectivos en una copia de preproducción, preservar las funciones móviles y ensayar solo los cambios faltantes. Los comandos de instalación limpia de abajo corresponden a un proyecto nuevo.
+**Proyecto Optizap existente (30 de noviembre de 2026).** El historial remoto incluye las tres migraciones base, las tres de inventario móvil y las dos de esta entrega. Supabase registró `restrict_patient_links` como `20261130173725` y `retail_operations` como `20261130173731`. Se verificaron el trigger de vinculación, la política de lectura de ventas, los permisos de las funciones de caja e importación y las columnas de código de barras. El ensayo local comprobó que una venta web y un movimiento móvil pueden operar sobre el mismo saldo. Los identificadores remotos difieren de los archivos locales. Usar los pasos de instalación limpia únicamente para un proyecto nuevo y cotejar el historial antes de cualquier actualización del proyecto existente.
 
 Orden de una instalación nueva:
 

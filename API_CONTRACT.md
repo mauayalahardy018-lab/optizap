@@ -360,7 +360,7 @@ La tabla sales es de solo lectura para la Data API autenticada, con RLS. Guarda 
 
 - [x] Consultas de catálogo: getBrands/getBrandBySlug y listProducts('frames', filtros), expuestas también por Route Handlers. No se exporta una Server Action llamada getFrames.
 - [x] Clientes SSR navegador/servidor, middleware de renovación, login/registro/logout y confirmación; GET /api/me/profile devuelve el perfil real. Frontend debe consumir estos endpoints desde sus formularios.
-- [x] Definir políticas RLS según admin, optometrista, vendedor y cliente (incluidas en migración; pendientes de despliegue).
+- [x] Definir políticas RLS según admin, optometrista, vendedor y cliente (aplicadas al proyecto Optizap el 30 de noviembre de 2026).
 - [x] Directorio de optometristas con campos mínimos y horarios disponibles; aplicar la segunda migración para habilitar las RPC.
 - [ ] Integración y pruebas contra Supabase Auth/Data API una vez aprobado el proyecto de destino.
 - [x] (Solicitud Frontend) Campo frames.segment: oftalmico/solar/null y filtro segment del catálogo; tercera migración, tipos reales y proyección compatible con mocks. Mapeo de categorías documentado en sección 7.
