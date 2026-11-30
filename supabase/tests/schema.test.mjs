@@ -175,6 +175,23 @@ test('Optizap migrations, constraints and RLS', async t => {
     assert.equal(await count('prescriptions'), 0);
   }));
   await t.test('reception can register patients', () => as('authenticated', reception, () => insert('patients', { full_name: 'New patient' })));
+  await t.test('linked accounts promoted to reception lose clinical access', async () => {
+    await db.query("update public.profiles set role='vendedor' where id=$1",[client]);
+    try {
+      await as('authenticated',client,async () => {
+        assert.equal(await count('clinical_records'),0);
+        assert.equal(await count('prescriptions'),0);
+      });
+    } finally { await db.query("update public.profiles set role='cliente' where id=$1",[client]); }
+  });
+  await t.test('reception cannot create a linked patient', () => denied(() =>
+    as('authenticated',reception,() => insert('patients',{full_name:'New patient',profile_id:client}))));
+  await t.test('reception cannot change patient linkage', () => denied(() => as('authenticated', reception, () => db.exec(`update public.patients set profile_id=null where id='${patient}'`))));
+  await t.test('only client profiles can be linked', () => denied(() => as('authenticated', admin, () => insert('patients',{full_name:'Patient', profile_id:reception})), '23514'));
+  await t.test('admin may unlink an account', () => as('authenticated', admin, async () => {
+    const changed = await rows(`update public.patients set profile_id=null where id='${patient}' returning profile_id`);
+    assert.equal(changed[0].profile_id,null);
+  }));
   await t.test('client cannot claim another patient by changing profile_id', () => as('authenticated', client, async () => {
     assert.equal((await rows(`update public.patients set profile_id='${client}' where id='${patient2}' returning id`)).length, 0);
   }));

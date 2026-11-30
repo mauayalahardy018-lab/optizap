@@ -341,3 +341,12 @@ test("HTTP unknown routes and internal errors are sanitized",async () => {
   const result = await handleApi(request("users"),async () => { throw new Error("secret credentials"); });
   assert.equal(result.status,500); assert.ok(!(await result.text()).includes("secret"));
 });
+
+test("patient linkage authorizes admin before updating the specific patient",async () => {
+  const staff = fixture("vendedor");
+  await rejects(()=>createPatientService(staff.db).linkPatient(id,{profile_id:otherId}),"FORBIDDEN");
+  const admin = fixture("admin",call=>Response.json([{id,...call.body}]));
+  const result = await createPatientService(admin.db).linkPatient(id,{profile_id:otherId});
+  assert.equal(result.profile_id,otherId);
+  assert.equal(admin.calls.at(-1)?.url.searchParams.get("id"),"eq."+id);
+});

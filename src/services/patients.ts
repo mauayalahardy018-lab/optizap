@@ -1,4 +1,4 @@
-import type { ClinicalExam, ClinicalExamInput, ClinicalHistory, EyePrescriptionInput, Json, PatientInput } from "../types/database";
+import type { ClinicalExam, ClinicalExamInput, ClinicalHistory, EyePrescriptionInput, Json, PatientInput, PatientLinkInput } from "../types/database";
 import { choice, date, decimal, fail, found, instant, invalid, nullable, number, page, pagination, parse, requireProfile, searchTerm, text, uuid, type Client } from "./core";
 
 const clinicalRoles = ["admin","optometrista"] as const;
@@ -29,6 +29,13 @@ export function createPatientService(db: Client) {
       if (payload.birth_date && (payload.birth_date < "1900-01-01" || payload.birth_date > new Date().toISOString().slice(0,10))) invalid("La fecha de nacimiento está fuera del rango permitido.");
       if (payload.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(payload.email)) invalid("El correo electrónico es inválido.");
       const result = await db.from("patients").insert(payload).select("*").single();
+      fail(result.error); return found(result.data);
+    },
+    async linkPatient(patientId: string, input: unknown) {
+      await requireProfile(db,["admin"]);
+      uuid(patientId,"patient_id");
+      const link = parse<PatientLinkInput>(input,{ profile_id: nullable(uuid) },["profile_id"]);
+      const result = await db.from("patients").update(link).eq("id",patientId).select("*").maybeSingle();
       fail(result.error); return found(result.data);
     },
     async getHistory(patientId: string, input: Record<string, unknown> = {}) {

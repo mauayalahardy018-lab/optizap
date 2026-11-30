@@ -3,7 +3,7 @@ import { createCatalogService, productKind } from "./catalog";
 import { createAppointmentService } from "./appointments";
 import { createPatientService } from "./patients";
 import { createUserService } from "./users";
-import { createAuthService } from "./auth";
+import { createAuthService, getSiteOrigin } from "./auth";
 import { AUTH_CACHE_HEADERS, SupabaseConfigurationError } from "../lib/supabase/config";
 import { invalid, ServiceError, type Client } from "./core";
 
@@ -38,7 +38,9 @@ export async function handleApi(request: Request, clientFactory: () => Promise<C
     if (!["GET","POST","PATCH","DELETE"].includes(request.method)) return new Response(null,{ status: 405, headers: { Allow: "GET, POST, PATCH, DELETE" } });
     if (request.method !== "GET") {
       const origin = request.headers.get("origin");
-      if ((origin && origin !== url.origin) || request.headers.get("sec-fetch-site") === "cross-site") throw new ServiceError("FORBIDDEN","El origen de la solicitud no está permitido.",403);
+      // Next can reconstruct an internal hostname behind a proxy or on loopback.
+      const allowedOrigin = process.env.SITE_URL ? getSiteOrigin() : url.origin;
+      if ((origin && origin !== allowedOrigin) || request.headers.get("sec-fetch-site") === "cross-site") throw new ServiceError("FORBIDDEN","El origen de la solicitud no está permitido.",403);
       if (url.search) invalid("Las escrituras no aceptan parámetros de consulta.");
     }
     const path = url.pathname.replace(/^\/api\//,"").split("/");
@@ -89,6 +91,7 @@ export async function handleApi(request: Request, clientFactory: () => Promise<C
     } else if (path[0] === "patients") {
       if (path.length === 1 && method === "GET") data = await patients.listPatients(query);
       else if (path.length === 1 && method === "POST") { data = await patients.registerPatient(await body(request)); status = 201; }
+      else if (path.length === 3 && path[2] === "link" && method === "PATCH") data = await patients.linkPatient(path[1],await body(request));
       else if (path.length === 3 && path[2] === "history" && method === "GET") data = await patients.getHistory(path[1],query);
       else throw new ServiceError("NOT_FOUND","Ruta no encontrada.",404);
     } else if (path.join("/") === "clinical-exams" && method === "POST") {

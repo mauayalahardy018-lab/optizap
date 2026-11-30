@@ -1,6 +1,6 @@
 # Configuración de Supabase SSR para Optizap
 
-Esta rama (`feat/auth-ssr`) prepara la autenticación real sin modificar el proyecto Supabase remoto. Parte de `feat/integration`; las vistas conservan su conexión o sus mocks según el trabajo de Frontend. Los endpoints privados verifican la sesión y las RLS independientemente del selector de rol de demostración.
+La aplicación utiliza cookies SSR y exige una sesión en agenda, expediente y dashboard.
 
 ## 1. Requisitos y variables de entorno
 
@@ -43,9 +43,10 @@ Orden de una instalación nueva:
 1. `supabase/migrations/20261117230647_optizap_initial_schema.sql`: tablas, enums, índices, RLS, trigger de perfiles y las seis marcas iniciales.
 2. `supabase/migrations/20261117233231_service_rpcs.sql`: disponibilidad, directorio mínimo y alta clínica transaccional.
 3. `supabase/migrations/20261118000151_frontend_integration.sql`: segmento óptico/solar en armazones.
-4. `supabase/seed.sql`: seed idempotente de Ray-Ban, Oakley, Persol, Tom Ford, Essilor y ZEISS. Completa marcas faltantes y no sobrescribe las existentes.
+4. `supabase/migrations/20261130051457_restrict_patient_links.sql` restringe la vinculación y la lectura clínica.
+5. `supabase/seed.sql`: seed idempotente de Ray-Ban, Oakley, Persol, Tom Ford, Essilor y ZEISS. Completa marcas faltantes y no sobrescribe las existentes.
 
-No hay una cuarta migración para Auth: Supabase ya proporciona `auth.users` y la primera migración instala los triggers necesarios. El seed no crea usuarios, contraseñas, pacientes, productos de demostración ni precios ficticios.
+Supabase ya proporciona `auth.users` y la primera migración instala los triggers necesarios. El seed no crea usuarios, contraseñas, pacientes, productos de demostración ni precios ficticios.
 
 ### Aplicación con CLI (recomendada)
 
@@ -67,7 +68,7 @@ npx --yes supabase@2.101.0 migration list --linked
 
 La CLI ordena las migraciones por su prefijo y ejecuta el seed al final. Las marcas ya incluidas en la primera migración no se duplican porque el seed usa `ON CONFLICT (slug) DO NOTHING`.
 
-Como alternativa, el SQL Editor permite ejecutar los tres archivos en el orden anterior y luego `seed.sql`, con un operador de base autorizado. Esa vía no registra automáticamente el historial de la CLI: no mezclar luego un `db push` sin reconciliarlo. No ejecutar el seed desde un cliente público.
+Como alternativa, el SQL Editor permite ejecutar los cuatro archivos en el orden anterior y luego `seed.sql`, con un operador de base autorizado. Esa vía no registra automáticamente el historial de la CLI: no mezclar luego un `db push` sin reconciliarlo. No ejecutar el seed desde un cliente público.
 
 ## 3. Configurar Supabase Auth y correo
 
@@ -137,7 +138,7 @@ Sustituir ambos marcadores. Los cambios posteriores de roles pueden hacerse con 
 
 El cliente del navegador usa el singleton de @supabase/ssr y comparte cookies. Los clientes de servidor se crean por solicitud y leen su configuración en ejecución; los valores del navegador se incorporan al build. Los Server Components solo leen: las operaciones que modifican sesión se hacen en Route Handlers/acciones, donde Next permite escribir cookies.
 
-El middleware verifica con `auth.getUser()`, renueva el token cuando corresponde y copia las cookies renovadas a la solicitud que continuará hacia el servidor y a la respuesta del navegador. Preserva los headers de no caché entregados por SSR. No usa el objeto de usuario no verificado de `getSession()` para autorizar. No agrega redirects de páginas a un formulario de login inexistente: las vistas pueden seguir siendo públicas/de demostración, y los servicios privados exigen sesión y rol.
+El middleware verifica con `auth.getUser()`, renueva el token cuando corresponde y copia las cookies renovadas a la solicitud que continuará hacia el servidor y a la respuesta del navegador. Preserva los headers de no caché entregados por SSR. No usa el objeto de usuario no verificado de `getSession()` para autorizar. Las vistas privadas redirigen al login cuando falta una sesión y devuelven 403 si el rol es insuficiente. Ante una configuración ausente responden 503.
 
 Si faltan URL o clave, las pantallas públicas pueden renderizar; los endpoints de datos/autenticación devuelven 503 de configuración. SITE_URL es obligatorio al registrar y al completar confirmación/callback.
 
@@ -159,3 +160,5 @@ Las pruebas SQL usan PostgreSQL embebido y cubren RLS, el trigger cliente y el s
 Para comprobar el proyecto real después de configurarlo: registrar una cuenta, confirmar el email, consultar el perfil cliente, cerrar sesión y comprobar 401 en `/api/me/profile`, y volver a iniciar sesión. El formulario de Frontend debe mostrar errores de credenciales (401), correo pendiente (403), validación (400), límite de intentos (429) y servicio/configuración (503) usando los mensajes sanitizados de la API.
 
 Referencias oficiales: [SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [Auth por contraseña](https://supabase.com/docs/guides/auth/passwords), [datos de usuario](https://supabase.com/docs/guides/auth/managing-user-data).
+
+Para ejecutar además los recorridos de navegador, compilar la app, definir OPTIZAP_UI_TEST=1 y ejecutar la suite HTTP. Configurar OPTIZAP_BROWSER_PATH con la ruta de Chromium, Edge o Chrome, o instalar Chromium con playwright-core. Las pruebas utilizan únicamente servicios locales.

@@ -70,7 +70,7 @@ En las entradas siguientes, UUID y timestamps se generan salvo cuando se indique
 
 - Entrada requerida (personal): `{ full_name }`.
 - Opcionales: `profile_id, birth_date, phone, email`. La fecha de nacimiento no puede ser anterior a 1900-01-01.
-- `profile_id` es FK única y nullable a `profiles`: permite pacientes sin cuenta y vincula, como máximo, un paciente por cuenta. Solo personal autorizado registra o vincula pacientes; el cliente no puede apropiarse de un expediente.
+- `profile_id` es FK única y nullable a `profiles`: permite pacientes sin cuenta y vincula, como máximo, un paciente por cuenta. El personal registra pacientes y solo admin vincula cuentas cliente; el cliente no puede apropiarse de un expediente.
 - Al borrar una cuenta, el vínculo pasa a null; se conservan el paciente y el historial.
 - Salida: `id, profile_id, full_name, birth_date, phone, email, created_at, updated_at`.
 - Esta tabla contiene registro/contacto; diagnósticos y antecedentes están en `clinical_records`.
@@ -183,7 +183,7 @@ npx --yes supabase@2.101.0 db push --linked --dry-run
 npx --yes supabase@2.101.0 db push --linked
 ```
 
-No se ejecutaron estos comandos remotos en esta entrega. La configuración local expone public/graphql_public; **private no debe añadirse** a los esquemas de la Data API. Las seis marcas forman parte de la primera migración y `supabase/seed.sql` permite completarlas de forma idempotente sin sobrescribir marcas existentes. En una instalación nueva ejecutar las tres migraciones y luego el seed; ver SETUP_SUPABASE.md.
+No se ejecutaron estos comandos remotos en esta entrega. La configuración local expone public/graphql_public; **private no debe añadirse** a los esquemas de la Data API. Las seis marcas forman parte de la primera migración y `supabase/seed.sql` permite completarlas de forma idempotente sin sobrescribir marcas existentes. En una instalación nueva ejecutar las cuatro migraciones y luego el seed; ver SETUP_SUPABASE.md.
 
 Referencias de implementación: [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [datos de usuario](https://supabase.com/docs/guides/auth/managing-user-data), [privilegios por columna](https://supabase.com/docs/guides/database/postgres/column-level-security).
 
@@ -272,7 +272,7 @@ Ejemplo: `GET /api/catalog/frames?category=lujo&search=Ray-Ban&min_price=1000&ma
 | getMyHistory(pagination?) | GET /api/me/history | limit?, offset? | ClinicalHistory del cliente autenticado |
 | createClinicalExam(input) | POST /api/clinical-exams | ClinicalExamInput: { record: ClinicalRecordInput, prescriptions: EyePrescriptionInput[] } | ClinicalExam |
 
-- Listado y registro de pacientes: Admin, Optometrista o Recepción, conforme al contrato previo. Correo válido si se proporciona; nacimiento entre 1900-01-01 y hoy. Para vincular una cuenta, el personal envía el UUID en profile_id.
+- Listado y registro de pacientes: Admin, Optometrista o Recepción, conforme al contrato previo. Correo válido si se proporciona; nacimiento entre 1900-01-01 y hoy. Para vincular una cuenta, admin envía el UUID en profile_id.
 - Historial: Admin/Optometrista, o el propio cliente mediante RLS. Recepción no puede leerlo. `ClinicalHistory` contiene `patient`, `records` con sus `prescriptions`, `total`, `limit`, `offset`; orden por examined_at descendente. La cuenta sin paciente vinculado devuelve 404.
 - Crear consulta: Admin/Optometrista. En `record`, patient_id y optometrist_id son obligatorios; los campos clínicos restantes son los de la sección 2. Si el caller es optometrista, RLS obliga a que sea el autor. Admin puede indicar un optometrista existente.
 - `prescriptions` contiene uno o dos ojos únicos, OD/OI. Cada objeto requiere eye/sphere; admite cylinder, axis, addition, pupillary_distance_mm (monocular) y visual_acuity. Eje obligatorio si cilindro != 0; se aplican los rangos SQL y máximo dos decimales.
@@ -312,7 +312,7 @@ EXECUTE restringido a authenticated; anon no puede llamarlas. Las dos primeras d
 
 ## 7. Conexión de las vistas de feat/frontend
 
-La UI integrada conserva por ahora sus mocks y el RoleProvider de demostración. Esta rama entrega los contratos y servicios para sustituirlos; la selección visual de un rol no cambia la autorización real. Las llamadas deben usar la sesión SSR y esperar la respuesta antes de mostrar éxito.
+Las vistas consumen la API con cookies SSR. Cada consulta distingue resultados vacíos y errores. Los datos privados de la interfaz se descartan cuando cambia el perfil o el rol.
 
 | Necesidad de la UI | Conexión real |
 | --- | --- |
@@ -325,18 +325,22 @@ La UI integrada conserva por ahora sus mocks y el RoleProvider de demostración.
 | Material y precio | material=enum correspondiente al kind; sort=featured/price_asc/price_desc; min_price/max_price opcionales |
 | Citas: usuarios y pacientes para los selectores | /api/optometrists devuelve id/full_name; personal usa /api/patients; cliente obtiene su patient.id de /api/me/history |
 | Citas: listado, alta y reprogramación | GET/POST /api/appointments; PATCH /api/appointments/:id; usar starts_at/ends_at de disponibilidad |
-| updateAppointmentStatus(id, status) del provider | PATCH /api/appointments/:id/status con { status }; DELETE /api/appointments/:id también cancela |
-| addClinicalConsultation(input) del provider | POST /api/clinical-exams con { record: campos clínicos + patient_id + optometrist_id, prescriptions: [{ eye: 'OD', ...input.od }, { eye: 'OI', ...input.oi }] } |
+| Cambio de estado en agenda | PATCH /api/appointments/:id/status con { status }; DELETE /api/appointments/:id también cancela |
+| Captura de consulta | POST /api/clinical-exams con { record: campos clínicos + patient_id + optometrist_id, prescriptions: [{ eye: 'OD', ...input.od }, { eye: 'OI', ...input.oi }] } |
 | Agudeza visual y DIP monocular | visual_acuity es texto por ojo (p. ej. 20/20); pupillary_distance_mm es número monocular 20–45 mm, no la suma binocular |
 | Historial del personal y cliente | GET /api/patients/:id/history para Admin/Optometrista; GET /api/me/history para el cliente; no habilitar expediente clínico para vendedor |
 | /dashboard/usuarios | GET /api/users y PATCH /api/users/:id/role con { role }; únicamente sesión Admin |
-| updateUserRole(userId, role) del provider | Adaptar al PATCH anterior y reemplazar el perfil con data de la respuesta; método de servicio equivalente updateRole(userId, { role }) |
+| Gestión de roles en pantalla | Adaptar al PATCH anterior y reemplazar el perfil con data de la respuesta; método de servicio equivalente updateRole(userId, { role }) |
 
 Los IDs de demostración con prefijos como u100… o p100… no son UUID válidos y no se envían a estos endpoints; usar los IDs devueltos por Auth y las tablas. Los roles reales permanecen admin/optometrista/vendedor/cliente. Los valores UI de categorías de producto no se envían en category: ese filtro sigue siendo la categoría de marca (lujo/deportivo/moda/accesible/infantil).
 
 Los filtros adicionales aceptados por listProducts son segment (solo frames), material (validado contra el enum de cada kind) y sort (featured = orden estable name/id; price_asc o price_desc = price/id). No enviar segment a lenses. Una categoría sin resultados puede indicar que falta clasificar los armazones existentes; no se genera clasificación automática a partir de nombres/SKU.
 
-Para la conexión real deben estar aplicadas las **tres migraciones** y configurado Supabase SSR. La integración de GitHub no despliega la base remota ni convierte el selector de rol de demostración en login. Las pruebas verifican los campos OD/OI y los permisos reales independientemente del estado de los mocks.
+Aplicar las cuatro migraciones en orden antes de habilitar las vistas operativas.
+
+## Vinculación de pacientes
+
+Recepción, optometría y administración pueden crear pacientes por POST /api/patients. Solo admin puede asignar profile_id en el alta o modificar el vínculo mediante PATCH /api/patients/:id/link con PatientLinkInput { profile_id: UUID de cliente o null }. Devuelve {data: Patient} (200), 403 por rol, 404 por paciente ausente, 400 por cuenta no cliente y 409 si la cuenta ya tiene paciente. La cuarta migración conserva los vínculos existentes.
 
 ## Pendientes para Backend
 

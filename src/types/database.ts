@@ -190,6 +190,7 @@ export type Product = Tables<"frames"> | Lens;
 export type CatalogProduct = Product & { brand: Brand };
 export type FrameInput = Omit<TablesInsert<"frames">, "id" | "created_at" | "updated_at">;
 export type LensInput = Omit<TablesInsert<"lenses">, "id" | "created_at" | "updated_at">;
+export type PatientLinkInput = { profile_id: string | null };
 export type PatientInput = Omit<TablesInsert<"patients">, "id" | "created_at" | "updated_at">;
 export type ClinicalRecordInput = Omit<TablesInsert<"clinical_records">, "id" | "created_at" | "updated_at">;
 export type EyePrescriptionInput = Omit<TablesInsert<"prescriptions">, "id" | "clinical_record_id" | "created_at" | "updated_at">;

@@ -6,8 +6,16 @@ import { AUTH_CACHE_HEADERS, readServerSupabaseConfig } from "./config";
 export async function updateSession(request: NextRequest) {
   const config = readServerSupabaseConfig();
   let response = NextResponse.next({ request });
-  // Public mock screens can render during setup; data endpoints return 503.
-  if (!config) return response;
+  const path = request.nextUrl.pathname.replace(/\/+$/, "");
+  const restricted = /^\/(dashboard|historial|citas)(?:\/|$)/.test(path);
+  function finish(result: NextResponse) {
+    response.cookies.getAll().forEach(cookie => result.cookies.set(cookie));
+    Object.entries(AUTH_CACHE_HEADERS).forEach(([key,value]) => result.headers.set(key,value));
+    result.headers.set("Vary","Cookie");
+    return result;
+  }
+  const unavailable = () => finish(new NextResponse("No se pudo verificar la sesión.", { status: 503 }));
+  if (!config) return restricted ? unavailable() : response;
   const supabase = createServerClient<Database>(config.url,config.key,{
     cookieOptions: { path: "/", sameSite: "lax" },
     cookies: {
@@ -31,7 +39,22 @@ export async function updateSession(request: NextRequest) {
   });
   // getUser verifies with Auth and lazily refreshes expired access tokens.
   // It never authorizes from the unverified user object stored in a cookie.
-  await supabase.auth.getUser();
+  const { data, error } = await supabase.auth.getUser();
+  if (restricted) {
+    if (error && error.name !== "AuthSessionMissingError" && ![400,401,403].includes(error.status ?? 0)) return unavailable();
+    if (!data.user || data.user.is_anonymous) {
+      const login = new URL("/login",request.url);
+      login.searchParams.set("next",path + request.nextUrl.search);
+      return finish(NextResponse.redirect(login));
+    }
+    const profile = await supabase.from("profiles").select("role").eq("id",data.user.id).maybeSingle();
+    if (profile.error) return unavailable();
+    if (!profile.data || (path === "/dashboard/usuarios" && profile.data.role !== "admin") ||
+        (path === "/historial" && profile.data.role === "vendedor")) {
+      return finish(new NextResponse("Acceso restringido.", { status: 403 }));
+    }
+    return finish(response);
+  }
   if (request.cookies.getAll().some(c => c.name.startsWith("sb-") && c.name.includes("auth-token")) || response.cookies.getAll().length) {
     Object.entries(AUTH_CACHE_HEADERS).forEach(([key,value]) => response.headers.set(key,value));
     response.headers.set("Vary","Cookie");
