@@ -86,7 +86,7 @@ function LoginFormContent() {
           <div>
             <h1 className="text-xl font-bold text-slate-900">Sesión Activa</h1>
             <p className="text-xs text-slate-500">
-              Ya iniciaste sesión con Supabase Auth SSR
+              Tu cuenta está abierta en este dispositivo.
             </p>
           </div>
         </div>
@@ -133,7 +133,7 @@ function LoginFormContent() {
             Iniciar Sesión
           </h1>
           <p className="text-xs text-slate-500">
-            Accede a tu cuenta de Optizap mediante sesión SSR
+            Entra para consultar tus citas y tu expediente.
           </p>
         </div>
       </div>
@@ -255,7 +255,7 @@ function LoginFormContent() {
           href="/registro"
           className="font-semibold text-sky-600 hover:text-sky-700"
         >
-          Crear cuenta en Optizap
+          Crear cuenta en Visión OptiGold
         </Link>
       </div>
     </div>
@@ -264,7 +264,7 @@ function LoginFormContent() {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <main className="auth-page mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <Suspense
         fallback={
           <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500 shadow-sm">

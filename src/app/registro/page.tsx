@@ -88,7 +88,7 @@ export default function RegistroPage() {
 
   if (currentUser) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <main className="auth-page mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
           <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
           <h1 className="mt-3 text-xl font-bold text-slate-900">
@@ -111,7 +111,7 @@ export default function RegistroPage() {
 
   if (confirmationEmail) {
     return (
-      <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <main className="auth-page mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md rounded-2xl border border-emerald-200 bg-white p-8 shadow-sm">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200">
             <Mail className="h-6 w-6" />
@@ -124,7 +124,7 @@ export default function RegistroPage() {
             <span className="font-semibold text-slate-900">
               {confirmationEmail}
             </span>
-            . Abre el enlace para activar tu cuenta de cliente en Optizap.
+            . Abre el enlace para activar tu cuenta de cliente en Visión OptiGold.
           </p>
           <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
             Si no encuentras el mensaje, revisa tu carpeta de correo no deseado.
@@ -150,7 +150,7 @@ export default function RegistroPage() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+    <main className="auth-page mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-600 to-teal-700 text-white shadow-sm">
@@ -161,7 +161,7 @@ export default function RegistroPage() {
               Crear Cuenta
             </h1>
             <p className="text-xs text-slate-500">
-              Regístrate como paciente en Optizap
+              Regístrate como paciente en Visión OptiGold
             </p>
           </div>
         </div>
@@ -172,8 +172,7 @@ export default function RegistroPage() {
             <div>
               <p className="font-semibold">Servicio de sesión no disponible</p>
               <p className="mt-0.5">
-                El registro real requiere configurar las variables de Supabase en{" "}
-                <code>.env.local</code>.
+                Vuelve a intentar más tarde o contacta con recepción.
               </p>
             </div>
           </div>

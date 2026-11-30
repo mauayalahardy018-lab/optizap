@@ -121,7 +121,7 @@ export default function UsuariosAdminPage() {
             <span className="text-slate-300">/</span>
             <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700 ring-1 ring-indigo-600/20">
               <ShieldCheck className="h-3.5 w-3.5" />
-              Administración de Perfiles (GET /api/users)
+              Administración
             </span>
           </div>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
@@ -129,18 +129,8 @@ export default function UsuariosAdminPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-600">
             Administra los permisos del personal clínico, recepción y pacientes
-            registrados en <code>public.profiles</code>.
+            registrados en la óptica.
           </p>
-        </div>
-
-        <div className="rounded-xl bg-slate-900 px-4 py-3 text-xs text-slate-300">
-          <div className="font-mono text-[11px] text-sky-400">
-            PATCH /api/users/:id/role
-          </div>
-          <div className="mt-0.5 text-slate-400">
-            Roles: <code>admin</code>, <code>optometrista</code>,{" "}
-            <code>vendedor</code>, <code>cliente</code>
-          </div>
         </div>
       </div>
 
@@ -228,9 +218,6 @@ export default function UsuariosAdminPage() {
               <code className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono font-bold text-emerald-800">
                 {lastUpdatedInfo.newRole}
               </code>{" "}
-              <span className="hidden text-emerald-700 sm:inline">
-                (PATCH /api/users/{lastUpdatedInfo.userId.slice(0, 8)}…/role)
-              </span>
             </span>
           </div>
           <button
@@ -287,9 +274,9 @@ export default function UsuariosAdminPage() {
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-6 py-3.5">Usuario / Correo</th>
-                <th className="px-6 py-3.5">UUID Perfil</th>
+                <th className="px-6 py-3.5">Identificador</th>
                 <th className="px-6 py-3.5">Rol Actual</th>
-                <th className="px-6 py-3.5">Permisos RLS</th>
+                <th className="px-6 py-3.5">Acceso</th>
                 <th className="px-6 py-3.5">
                   Cambiar Rol (Admin, Optometrista, Recepción, Cliente)
                 </th>

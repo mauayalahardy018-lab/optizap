@@ -3,12 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import {
-  AlertCircle,
   Calendar,
-  CheckCircle2,
-  MapPin,
   Ruler,
-  ShieldCheck,
   Sparkles,
   Tag,
   X,
@@ -23,6 +19,13 @@ interface ProductDetailModalProps {
 }
 
 export function ProductDetailModal({ item, onClose }: ProductDetailModalProps) {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  React.useEffect(() => {
+    const element = dialog.current;
+    if (!element || !item) return;
+    element.showModal();
+    return () => element.close();
+  }, [item]);
   if (!item) return null;
 
   const isFrame = item.kind === "frame";
@@ -32,10 +35,10 @@ export function ProductDetailModal({ item, onClose }: ProductDetailModalProps) {
   const stock = isFrame ? item.frame.stock : item.lens.stock;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
+      className="catalog-dialog"
+      onCancel={onClose}
       aria-labelledby="modal-product-title"
     >
       <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200">
@@ -218,10 +221,6 @@ export function ProductDetailModal({ item, onClose }: ProductDetailModalProps) {
                   Agendar prueba en sucursal
                 </h3>
               </div>
-              <span className="inline-flex items-center gap-1 text-xs text-slate-300">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                Validación de traslapes GiST
-              </span>
             </div>
 
             <Link href={"/citas?sku=" + encodeURIComponent(sku)} className="underline">Consultar horarios y reservar</Link>
@@ -229,6 +228,6 @@ export function ProductDetailModal({ item, onClose }: ProductDetailModalProps) {
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

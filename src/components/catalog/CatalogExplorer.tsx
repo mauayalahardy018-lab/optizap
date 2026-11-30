@@ -2,22 +2,16 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Calendar,
-  Database,
   Eye,
   Filter,
-  Loader2,
   Ruler,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Tag,
   X,
 } from "lucide-react";
 import type { Brand, FrameMaterial, LensMaterial } from "@/types/database";
 import {
-
-
   catalogProductToItem,
   formatFrameMeasurements,
   formatPriceMXN,
@@ -64,7 +58,7 @@ export function CatalogExplorer({
 }) {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [apiItems, setApiItems] = useState<CatalogItem[] | null>(null);
-  const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(false);
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(true);
   const [catalogError,setCatalogError] = useState("");
   const [brandError,setBrandError] = useState("");
   const [page,setPage] = useState(0);
@@ -238,113 +232,9 @@ export function CatalogExplorer({
 
   return (
     <section id="catalogo-optizap" className="space-y-8">
-      {showHeader && (
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-600/20">
-                <Sparkles className="h-3.5 w-3.5" />
-                Catálogo Oficial Autorizado
-              </span>
-
-            </div>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-              Marcas Internacionales, Armazones y Micas Oftálmicas
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Explora monturas graduables, lentes solares polarizados y micas de
-              alta precisión con medidas milimétricas exactas y disponibilidad en
-              clínica.
-            </p>
-          </div>
-          <div className="flex items-center gap-2 text-right text-xs text-slate-500">
-            {isLoadingCatalog && (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />
-            )}
-            <span>
-              Mostrando{" "}
-              <strong className="font-semibold text-slate-900">
-                {filteredItems.length}
-              </strong>{" "}
-              productos clínicos
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Selector visual de las 6 marcas oficiales */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Filtrar por Marca Oficial
-          </h2>
-          {selectedBrandSlug !== "all" && (
-            <button
-              type="button"
-              onClick={() => setSelectedBrandSlug("all")}
-              className="text-xs font-medium text-sky-700 hover:underline"
-            >
-              Ver todas las marcas
-            </button>
-          )}
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
-          <button
-            type="button"
-            onClick={() => setSelectedBrandSlug("all")}
-            className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-all ${selectedBrandSlug === "all"
-                ? "border-sky-600 bg-sky-50/70 shadow-sm ring-1 ring-sky-600"
-                : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-              }`}
-          >
-            <span className="text-xs font-semibold uppercase tracking-wider text-sky-700">
-              Todas
-            </span>
-            <span className="mt-1 text-sm font-bold text-slate-900">
-              {brands.length} Marcas
-            </span>
-            <span className="mt-0.5 text-[11px] text-slate-500">
-              Catálogo oficial
-            </span>
-          </button>
-
-          {brands.map((brand) => {
-            const isSelected = selectedBrandSlug === brand.slug;
-
-
-            return (
-              <button
-                key={brand.id}
-                type="button"
-                onClick={() =>
-                  setSelectedBrandSlug(isSelected ? "all" : brand.slug)
-                }
-                className={`flex flex-col justify-between rounded-xl border p-3 text-left transition-all ${isSelected
-                    ? "border-sky-600 bg-sky-50/70 shadow-sm ring-1 ring-sky-600"
-                    : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50"
-                  }`}
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    {brand.country?.split("/")[0]}
-                  </span>
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium capitalize text-slate-600">
-                    {brand.category}
-                  </span>
-                </div>
-                <span className="mt-1.5 text-sm font-bold text-slate-900">
-                  {brand.name}
-                </span>
-                <span className="mt-0.5 text-[11px] text-slate-500">
-                  {brand.frames_count !== undefined && brand.frames_count + " armazones"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
+      {showHeader && <header className="catalog-title"><p className="folio">Visión OptiGold</p><h1>Catálogo óptico</h1><p>Encuentra un modelo por marca, material o código.</p></header>}
+      <label className="brand-select">Marca <select value={selectedBrandSlug} onChange={e=>setSelectedBrandSlug(e.target.value)}>
+        <option value="all">Todas las marcas</option>{brands.map(b=><option key={b.id} value={b.slug}>{b.name}</option>)}</select></label>
       {/* Barra de filtros por categoría, buscador por SKU/Modelo y material */}
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -378,7 +268,7 @@ export function CatalogExplorer({
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar por SKU (ej. RB5154, TF5401) o modelo..."
+                aria-label="Buscar por SKU o modelo" placeholder="SKU o modelo"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none sm:text-sm"
               />
               {searchQuery && (
@@ -402,13 +292,13 @@ export function CatalogExplorer({
                   onChange={(e) => setSelectedMaterial(e.target.value)}
                   className="rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-6 py-2 text-xs font-medium text-slate-700 focus:border-sky-500 focus:bg-white focus:outline-none"
                 >
-                  <option value="all">Material: Todos</option>
+                  <option value="all">Material</option>
                   <option value="acetato">Acetato</option>
                   <option value="titanio">Titanio</option>
-                  <option value="tr90">O Matter / TR90</option>
+                  <option value="tr90">TR90</option>
                   <option value="metal">Metal</option>
                   <option value="mixto">Mixto (Acetato/Metal)</option>
-                  <option value="alto_indice">Mica Alto Índice</option>
+                  <option value="cr39">CR-39</option><option value="policarbonato">Policarbonato</option><option value="mineral">Mineral</option><option value="alto_indice">Mica Alto Índice</option>
                   <option value="trivex">Mica Trivex</option>
                 </select>
               </div>
@@ -462,6 +352,7 @@ export function CatalogExplorer({
             const sku = isFrame ? item.frame.sku : item.lens.sku;
             const name = isFrame ? item.frame.name : item.lens.name;
             const price = isFrame ? item.frame.price : item.lens.price;
+            const stock = isFrame ? item.frame.stock : item.lens.stock;
             const measurements = isFrame
               ? `${formatFrameMeasurements(item.frame)} mm`
               : `Ø ${item.lens.diameter_mm} mm • Índ. ${item.lens.refractive_index.toFixed(2)}`;
@@ -488,14 +379,7 @@ export function CatalogExplorer({
                       {item.categoryLabel}
                     </span>
                   </div>
-
-                  {/* Ilustración óptica */}
-                  <div
-                    onClick={() => setActiveModalItem(item)}
-                    className="cursor-pointer"
-                  >
-                    <ProductVisual item={item} size="card" />
-                  </div>
+                  <ProductVisual item={item} size="card" />
 
                   {/* Datos clave obligatorios: Modelo, SKU oficial, Material, Medidas (mm) */}
                   <div className="mt-4 space-y-2">
@@ -505,7 +389,7 @@ export function CatalogExplorer({
                         SKU: {sku}
                       </span>
                       <span className="text-[11px] font-medium text-emerald-700">
-                        En stock ({isFrame ? item.frame.stock : item.lens.stock})
+                        {stock > 0 ? `En stock (${stock})` : "Agotado"}
                       </span>
                     </div>
 
@@ -559,14 +443,7 @@ export function CatalogExplorer({
                         <Eye className="h-3.5 w-3.5" />
                         Detalle
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setActiveModalItem(item)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-sky-700"
-                      >
-                        <Calendar className="h-3.5 w-3.5" />
-                        Agendar prueba
-                      </button>
+
                     </div>
                   </div>
                 </div>
