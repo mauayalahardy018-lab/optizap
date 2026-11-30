@@ -12,6 +12,7 @@ test('production Route Handlers with SSR cookies', async t => {
   const user = { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.test',
     app_metadata: {}, user_metadata: { role: 'admin' }, created_at: '2026-01-01T00:00:00Z' };
   const calls = [];
+  let storedRole = "cliente";
   let refreshedAccessToken;
   const authSession = marker => {
     const access_token = `${encoded({alg:'HS256',typ:'JWT'})}.${encoded({sub:id,role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,marker})}.${Buffer.from('test-signature').toString('base64url')}`;
@@ -38,7 +39,7 @@ test('production Route Handlers with SSR cookies', async t => {
       else {res.statusCode=403;res.end(JSON.stringify({code:'otp_expired',message:'internal Auth detail'}));}
     }
     else if (req.url.startsWith('/auth/v1/logout')) {res.statusCode=204;res.end();}
-    else if (req.url.startsWith('/rest/v1/profiles')) res.end(JSON.stringify([{ ...user, full_name: 'Client', role: 'cliente', avatar_url: null, updated_at: user.created_at }]));
+    else if (req.url.startsWith('/rest/v1/profiles')) res.end(JSON.stringify([{ ...user, full_name: 'Client', role: storedRole, avatar_url: null, updated_at: user.created_at }]));
     else if (req.url.startsWith('/rest/v1/frames')) { res.setHeader('Content-Range','0-0/1'); res.end(JSON.stringify([{ id, sku: 'RB-1', name: 'Frame', brand: { id, name: 'Ray-Ban' } }])); }
     else if (req.url.startsWith('/rest/v1/appointments') && req.method === 'POST') { res.statusCode=409; res.end(JSON.stringify({ code:'23P01', message:'private SQL details' })); }
     else { res.statusCode=404; res.end(JSON.stringify({code:'not_found'})); }
@@ -85,6 +86,22 @@ test('production Route Handlers with SSR cookies', async t => {
     return [...jar].map(([name,value])=>`${name}=${value}`).join('; ');
   };
   const post = (path,payload,cookie='') => fetch(`${base}${path}`,{method:'POST',headers:{'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(payload)});
+  await t.test('private views require a session and admin pages require the stored admin role', async () => {
+    const guest = await fetch(new URL('/historial',base),{redirect:'manual'});
+    assert.equal(guest.status,307);
+    assert.equal(new URL(guest.headers.get('location')).pathname,'/login');
+    const clientPage = await fetch(new URL('/dashboard/usuarios',base),{headers:{Cookie:cookieHeader}});
+    assert.equal(clientPage.status,403);
+    assert.match(clientPage.headers.get('cache-control'),/no-store/);
+  });
+  if (process.env.OPTIZAP_UI_TEST === "1") {
+    await t.test('browser workflows against the local test server', async () => {
+      const {checkBrowserFlows} = await import('./ui-flows.mjs');
+      storedRole = "optometrista";
+      try { await checkBrowserFlows(new URL(base).origin,cookieHeader,id); }
+      finally { storedRole = "cliente"; }
+    });
+  }
   await t.test('public catalog works through the actual production route', async () => {
     const result = await fetch(`${base}/catalog/frames?search=RB&limit=10`);
     assert.equal(result.status,200,await result.clone().text());
