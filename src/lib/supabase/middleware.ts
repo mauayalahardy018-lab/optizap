@@ -49,8 +49,8 @@ export async function updateSession(request: NextRequest) {
     }
     const profile = await supabase.from("profiles").select("role").eq("id",data.user.id).maybeSingle();
     if (profile.error) return unavailable();
-    if (!profile.data || (path === "/dashboard/usuarios" && profile.data.role !== "admin") ||
-        (path === "/historial" && profile.data.role === "vendedor")) {
+    if (!profile.data || (["/dashboard/usuarios","/dashboard/inventario"].includes(path) && profile.data.role !== "admin") ||
+        (path === "/dashboard/caja" && !["admin","vendedor"].includes(profile.data.role)) || (path === "/historial" && profile.data.role === "vendedor")) {
       return finish(new NextResponse("Acceso restringido.", { status: 403 }));
     }
     return finish(response);

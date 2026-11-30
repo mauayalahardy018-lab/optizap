@@ -100,6 +100,8 @@ export default function Dashboard() {
         {currentUser?.role === "admin" && (
           <Link href="/dashboard/usuarios">Gestión de usuarios</Link>
         )}
+        {currentUser?.role==="admin" && <Link href="/dashboard/inventario">Administrar inventario</Link>}
+        {(currentUser?.role==="admin" || currentUser?.role==="vendedor") && <Link href="/dashboard/caja">Caja y tickets</Link>}
         <Link href="/catalogo">Catálogo</Link>
       </nav>
       <section>

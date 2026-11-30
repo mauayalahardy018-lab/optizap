@@ -52,6 +52,7 @@ function useSession() {
       void refreshSession();
     };
     refresh();
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") void navigator.serviceWorker.register("/sw.js").catch(()=>{});
     const client = getBrowserSupabaseClient();
     const listener = client?.auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
@@ -127,8 +128,8 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   const restricted = /^\/(dashboard|historial|citas)(?:\/|$)/.test(path);
   const role = session.activeRole;
   const denied =
-    (path === "/dashboard/usuarios" && role !== "admin") ||
-    (path === "/historial" && role === "vendedor");
+    (["/dashboard/usuarios","/dashboard/inventario"].includes(path) && role !== "admin") ||
+    (path === "/dashboard/caja" && role !== "admin" && role !== "vendedor") || (path === "/historial" && role === "vendedor");
   let content = children;
   if (restricted && !session.currentUser) {
     content =

@@ -1,4 +1,5 @@
 "use client";
+import { PrintSlip } from "@/components/PrintSlip";
 import { useCallback, useState } from "react";
 import type {
   ClinicalExamInput,
@@ -175,6 +176,11 @@ function PatientHistory({
       {history.data?.total === 0 && <p>Sin consultas registradas.</p>}
       {history.data?.records.map((r) => (
         <article key={r.id}>
+          <PrintSlip title="Receta óptica" lines={[
+            patient.full_name, new Date(r.examined_at).toLocaleDateString("es-MX",{timeZone:"America/Mexico_City"}),
+            "Consulta "+r.id, "Profesional "+r.optometrist_id,
+            ...r.prescriptions.map(rx=>rx.eye+" · Esf "+rx.sphere+" · Cil "+rx.cylinder+" · Eje "+(rx.axis??"—")+" · Ad "+rx.addition+" · DIP "+(rx.pupillary_distance_mm??"—")+" mm · AV "+(rx.visual_acuity??"—"))
+          ]}/>
           <h3>{new Date(r.examined_at).toLocaleDateString("es-MX")}</h3>
           <p>
             Motivo: {r.chief_complaint} · Diagnóstico: {r.diagnosis}

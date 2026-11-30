@@ -25,3 +25,15 @@ body {
   .operation button { @apply mr-2 rounded bg-sky-800 px-3 py-2 text-white disabled:opacity-50; }
   .operation a { @apply text-sky-800 underline; }
 }
+
+.slip { padding: 1rem; margin: auto; width: min(80mm,95vw); }
+.slip::backdrop { background: #0006; }
+@media print {
+  body:has(dialog.slip[open]) * { visibility: hidden; }
+  body:has(dialog.slip[open]) dialog.slip[open], body:has(dialog.slip[open]) dialog.slip[open] * { visibility: visible; }
+  body:has(dialog.slip[open]) > * { display: none !important; }
+  body:has(dialog.slip[open]) > *:has(dialog.slip[open]) { display:block !important; }
+  body:has(dialog.slip[open]) *:not(:has(dialog.slip[open])):not(dialog.slip[open]):not(dialog.slip[open] *) { display:none !important; }
+  dialog.slip[open] { position:static; margin:0; padding:1mm; width:100%; max-width:72mm; max-height:none; border:0; overflow:visible; color:black; font:10pt monospace; overflow-wrap:anywhere; }
+  dialog.slip[open] footer, dialog.slip::backdrop { display:none !important; }
+}
