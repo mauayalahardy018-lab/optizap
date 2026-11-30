@@ -70,7 +70,7 @@ export default function HomePage() {
                   href="/dashboard"
                   className="inline-flex items-center gap-1.5 rounded-xl px-4 py-3 text-sm font-medium text-sky-300 transition hover:text-white"
                 >
-                  <span>Ir al Panel ({activeRole})</span>
+                  <span>Ir al Panel {activeRole && `(${activeRole})`}</span>
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
@@ -82,12 +82,12 @@ export default function HomePage() {
                 <div className="flex items-center justify-between border-b border-white/10 pb-4">
                   <div>
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-sky-300">
-                      Vista activa simulada
+                      Cuenta actual
                     </span>
                     <h2 className="mt-0.5 text-lg font-bold text-white">
-                      {currentUser.full_name}
+                      {currentUser?.full_name ?? "Visitante"}
                     </h2>
-                    <p className="text-xs text-slate-300">{currentUser.email}</p>
+                    <p className="text-xs text-slate-300">{currentUser?.email}</p>
                   </div>
                   <span className="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-sky-300 ring-1 ring-sky-400/30">
                     {activeRole}

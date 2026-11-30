@@ -12,3 +12,16 @@ body {
   background: rgb(var(--background-rgb));
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
+
+@layer components {
+  .operation { @apply mx-auto max-w-5xl space-y-5 px-5 py-8; }
+  .operation h1 { @apply text-3xl font-bold; }
+  .operation h2 { @apply text-xl font-semibold; }
+  .operation h3, .operation legend { @apply font-semibold; }
+  .operation form, .operation article, .operation section, .operation details { @apply space-y-3 rounded-xl border bg-white p-4; }
+  .operation label { @apply block text-sm font-medium; }
+  .operation input, .operation select, .operation textarea { @apply mt-1 block w-full rounded border border-slate-400 px-2 py-2; }
+  .operation fieldset { @apply grid gap-2 rounded border p-3 sm:grid-cols-3; }
+  .operation button { @apply mr-2 rounded bg-sky-800 px-3 py-2 text-white disabled:opacity-50; }
+  .operation a { @apply text-sky-800 underline; }
+}

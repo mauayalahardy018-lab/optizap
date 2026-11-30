@@ -309,3 +309,19 @@ export async function createClinicalExamApi(
     body: JSON.stringify(input),
   });
 }
+
+/** Consume the API's bounded pages, including installations with more than 100 rows. */
+export async function readPages<T>(load:(offset:number)=>Promise<Page<T>>):Promise<T[]> {
+  const items:T[] = [];
+  for (;;) {
+    const page = await load(items.length);
+    items.push(...page.items);
+    if (!page.items.length || items.length >= page.total) return items;
+  }
+}
+
+export function linkPatientApi(id:string,profile_id:string|null) {
+  return requestJson<Patient>(`/api/patients/${encodeURIComponent(id)}/link`,{
+    method:"PATCH", body:JSON.stringify({profile_id})
+  });
+}

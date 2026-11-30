@@ -2,7 +2,7 @@
 
 import React, { Suspense, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
@@ -19,14 +19,13 @@ import { useRole } from "@/components/providers/RoleProvider";
 import { FrontendApiError } from "@/components/providers/apiClient";
 
 function getSafeNextPath(rawNext: string | null): string {
-  if (!rawNext || !rawNext.startsWith("/") || rawNext.startsWith("//")) {
+  if (!rawNext || !rawNext.startsWith("/") || rawNext.startsWith("//") || rawNext.includes("\\") || /[\x00-\x1F]/.test(rawNext)) {
     return "/";
   }
   return rawNext;
 }
 
 function LoginFormContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = getSafeNextPath(searchParams.get("next"));
   const confirmedParam = searchParams.get("confirmed");
@@ -34,7 +33,7 @@ function LoginFormContent() {
   const {
     currentUser,
     activeRole,
-    isDemoMode,
+
     isSupabaseConfigured,
     signInWithPassword,
     signOut,
@@ -60,8 +59,7 @@ function LoginFormContent() {
     setIsSubmitting(true);
     try {
       await signInWithPassword(email.trim(), password);
-      router.push(nextPath);
-      router.refresh();
+      window.location.assign(nextPath);
     } catch (err) {
       if (err instanceof FrontendApiError) {
         setErrorCode(err.code);
@@ -78,7 +76,7 @@ function LoginFormContent() {
     }
   };
 
-  if (!isDemoMode) {
+  if (currentUser) {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
         <div className="flex items-center gap-3">
@@ -98,6 +96,7 @@ function LoginFormContent() {
             {currentUser.full_name}
           </p>
           <p className="text-xs text-slate-500">{currentUser.email}</p>
+          {errorMessage && <p role="alert">{errorMessage}</p>}
           <p className="mt-2 inline-block rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-semibold uppercase text-emerald-800">
             Rol: {activeRole}
           </p>
@@ -113,7 +112,7 @@ function LoginFormContent() {
           </Link>
           <button
             type="button"
-            onClick={() => void signOut()}
+            onClick={() => void signOut().catch(() => setErrorMessage("No se pudo cerrar la sesión."))}
             className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             Cerrar sesión
@@ -153,11 +152,9 @@ function LoginFormContent() {
         <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
           <div>
-            <p className="font-semibold">Modo Demo activo (sin Supabase)</p>
+            <p className="font-semibold">Servicio de sesión no disponible</p>
             <p className="mt-0.5">
-              No se detectaron credenciales de Supabase en el entorno. Puedes
-              usar el selector rápido de roles en la barra superior para probar
-              las vistas.
+              Intenta nuevamente cuando se restablezca el servicio.
             </p>
           </div>
         </div>

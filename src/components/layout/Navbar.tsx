@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Briefcase,
   Calendar,
@@ -19,59 +19,26 @@ import {
   Users,
 } from "lucide-react";
 import { useRole } from "@/components/providers/RoleProvider";
-import type { UserRole } from "@/types/database";
-
-const ROLE_OPTIONS: {
-  role: UserRole;
-  label: string;
-  badgeClass: string;
-  icon: React.ComponentType<{ className?: string }>;
-}[] = [
-  {
-    role: "admin",
-    label: "Admin",
-    badgeClass: "bg-indigo-600 text-white shadow-sm",
-    icon: ShieldCheck,
-  },
-  {
-    role: "optometrista",
-    label: "Optometrista",
-    badgeClass: "bg-teal-600 text-white shadow-sm",
-    icon: Stethoscope,
-  },
-  {
-    role: "vendedor",
-    label: "Recepción",
-    badgeClass: "bg-amber-600 text-white shadow-sm",
-    icon: Briefcase,
-  },
-  {
-    role: "cliente",
-    label: "Cliente",
-    badgeClass: "bg-sky-600 text-white shadow-sm",
-    icon: User,
-  },
-];
-
 export function Navbar() {
   const pathname = usePathname();
-  const router = useRouter();
   const {
     currentUser,
     activeRole,
-    isDemoMode,
+    status,
     isSupabaseConfigured,
-    setActiveRole,
+
     signOut,
   } = useRole();
 
   const [isSigningOut, setIsSigningOut] = useState(false);
 
+  const [logoutError,setLogoutError] = useState("");
   const handleSignOut = async () => {
     setIsSigningOut(true);
     try {
       await signOut();
-      router.refresh();
+    } catch {
+      setLogoutError("No se pudo cerrar la sesión. Intenta nuevamente.");
     } finally {
       setIsSigningOut(false);
     }
@@ -119,21 +86,22 @@ export function Navbar() {
 
   return (
     <>
+      {logoutError && <p role="alert">{logoutError}</p>}
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        {/* Barra superior de sesión Supabase Auth / Modo Demo */}
+
         <div className="border-b border-slate-100 bg-slate-900 text-slate-200">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span
                 className={`inline-flex h-2 w-2 rounded-full ${
-                  !isDemoMode
+                  currentUser
                     ? "bg-emerald-400"
                     : isSupabaseConfigured
                     ? "bg-slate-400"
                     : "bg-amber-400"
                 }`}
               />
-              {!isDemoMode ? (
+              {currentUser ? (
                 <>
                   <span className="font-medium text-white">
                     Sesión Supabase Auth: {currentUser.full_name}
@@ -142,25 +110,11 @@ export function Navbar() {
                     ({currentUser.email})
                   </span>
                 </>
-              ) : isSupabaseConfigured ? (
-                <span className="font-medium text-slate-200">
-                  Sesión no iniciada • Inicia sesión o regístrate para acceder a
-                  tu cuenta
-                </span>
-              ) : (
-                <>
-                  <span className="font-medium text-white">
-                    Modo Demo (Sin Supabase): {currentUser.full_name}
-                  </span>
-                  <span className="hidden text-slate-400 sm:inline">
-                    ({currentUser.email})
-                  </span>
-                </>
-              )}
+              ) : (<span>{status === "error" ? "Servicio de sesión no disponible" : status === "loading" ? "Verificando sesión…" : "Sesión no iniciada"}</span>)}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {!isDemoMode ? (
+              {currentUser ? (
                 <div className="flex items-center gap-2">
                   <span className="rounded-md bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold uppercase text-emerald-300 ring-1 ring-emerald-400/30">
                     Rol Auth: {activeRole}
@@ -177,38 +131,6 @@ export function Navbar() {
                 </div>
               ) : (
                 <>
-                  {!isSupabaseConfigured && (
-                    <>
-                      <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
-                        Rol Demo:
-                      </span>
-                      <div
-                        role="group"
-                        aria-label="Selector rápido de rol en modo demo"
-                        className="inline-flex items-center rounded-lg bg-slate-800 p-0.5 ring-1 ring-slate-700"
-                      >
-                        {ROLE_OPTIONS.map((option) => {
-                          const Icon = option.icon;
-                          const isSelected = activeRole === option.role;
-                          return (
-                            <button
-                              key={option.role}
-                              type="button"
-                              onClick={() => setActiveRole(option.role)}
-                              className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-all ${
-                                isSelected
-                                  ? option.badgeClass
-                                  : "text-slate-300 hover:bg-slate-700/60 hover:text-white"
-                              }`}
-                            >
-                              <Icon className="h-3.5 w-3.5" />
-                              <span>{option.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
                   <Link
                     href="/login"
                     className="inline-flex items-center gap-1 rounded-lg bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-300 ring-1 ring-sky-400/30 transition hover:bg-sky-500/30"
@@ -253,7 +175,8 @@ export function Navbar() {
           </div>
 
           <nav className="flex flex-wrap items-center gap-1 sm:gap-1.5">
-            {navItems.map((item) => {
+            {navItems.filter(item => (!item.adminHighlight || activeRole === "admin") &&
+              (item.href !== "/historial" || activeRole !== "vendedor")).map((item) => {
               const Icon = item.icon;
               const isActive = item.exact
                 ? pathname === item.href

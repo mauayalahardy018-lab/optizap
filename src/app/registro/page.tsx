@@ -18,7 +18,7 @@ import { FrontendApiError } from "@/components/providers/apiClient";
 
 export default function RegistroPage() {
   const router = useRouter();
-  const { isDemoMode, isSupabaseConfigured, registerWithPassword } = useRole();
+  const { currentUser, isSupabaseConfigured, registerWithPassword } = useRole();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -86,7 +86,7 @@ export default function RegistroPage() {
     }
   };
 
-  if (!isDemoMode) {
+  if (currentUser) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
@@ -170,7 +170,7 @@ export default function RegistroPage() {
           <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-800">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div>
-              <p className="font-semibold">Modo Demo activo (sin Supabase)</p>
+              <p className="font-semibold">Servicio de sesión no disponible</p>
               <p className="mt-0.5">
                 El registro real requiere configurar las variables de Supabase en{" "}
                 <code>.env.local</code>.
