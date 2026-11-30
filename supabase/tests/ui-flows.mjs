@@ -56,7 +56,7 @@ export async function checkBrowserFlows(origin, cookieHeader, doctor) {
       let data;
       if (path === "/api/patients") data = list([patient, second]);
       else if (path.includes("/history"))
-        data = { patient, records: [], total: 0 };
+        data = exam && path.includes(second.id) ? {patient:second,total:1,records:[{...exam.record,id:"exam-1",examined_at:new Date().toISOString(),notes:"Nota interna de ensayo",prescriptions:exam.prescriptions.map(rx=>({...rx,id:rx.eye}))}]} : { patient, records: [], total: 0 };
       else if (path === "/api/optometrists")
         data = [{ id: doctor, full_name: "Optometrista de prueba" }];
       else if (path.endsWith("/availability"))
@@ -140,6 +140,15 @@ export async function checkBrowserFlows(origin, cookieHeader, doctor) {
       exam.prescriptions.map((p) => p.eye),
       ["OD", "OI"],
     );
+    await page.getByRole("button",{name:"Receta óptica"}).click();
+    const prescription=page.getByRole("dialog");
+    assert.match(await prescription.innerText(),/Segundo paciente/);
+    assert.match(await prescription.innerText(),/OI · Esf/);
+    await page.emulateMedia({media:"print"});
+    assert.ok(!(await page.getByText("Nota interna de ensayo",{exact:true}).isVisible()));
+    assert.ok((await page.pdf({width:"80mm",height:"150mm"})).length>1000);
+    await page.emulateMedia({media:"screen"});
+    await prescription.getByRole("button",{name:"Cerrar",exact:true}).click();
     await page.goto(origin + "/citas");
     await page
       .getByRole("combobox", { name: /^Paciente/ })

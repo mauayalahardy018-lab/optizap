@@ -12,6 +12,7 @@ test('production Route Handlers with SSR cookies', async t => {
   const user = { id, aud: 'authenticated', role: 'authenticated', email: 'test@example.test',
     app_metadata: {}, user_metadata: { role: 'admin' }, created_at: '2026-01-01T00:00:00Z' };
   const calls = [];
+  let retailHandler;
   let storedRole = "cliente";
   let refreshedAccessToken;
   const authSession = marker => {
@@ -25,6 +26,7 @@ test('production Route Handlers with SSR cookies', async t => {
     calls.push({ path: req.url, method: req.method, auth: req.headers.authorization, body });
     res.setHeader('Content-Type','application/json');
     res.setHeader('x-supabase-api-version','2024-01-01');
+    if(retailHandler && await retailHandler(req,res,body)) return;
     if (req.url.startsWith('/auth/v1/user')) res.end(JSON.stringify(user));
     else if (req.url.startsWith('/auth/v1/token')) {
       const grant = new URL(req.url,'http://stub').searchParams.get('grant_type');
@@ -95,6 +97,10 @@ test('production Route Handlers with SSR cookies', async t => {
     assert.match(clientPage.headers.get('cache-control'),/no-store/);
   });
   if (process.env.OPTIZAP_UI_TEST === "1") {
+    await t.test('retail drill imports balances, scans, reconnects, prints and reconciles stock',async()=>{
+      const {retailDrill}=await import('./retail-drill.mjs');
+      await retailDrill(new URL(base).origin,cookieHeader,id,(role,handler)=>{storedRole=role;retailHandler=handler});
+    });
     await t.test('browser workflows against the local test server', async () => {
       const {checkBrowserFlows} = await import('./ui-flows.mjs');
       storedRole = "optometrista";
