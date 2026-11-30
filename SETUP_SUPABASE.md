@@ -44,7 +44,8 @@ Orden de una instalación nueva:
 2. `supabase/migrations/20261117233231_service_rpcs.sql`: disponibilidad, directorio mínimo y alta clínica transaccional.
 3. `supabase/migrations/20261118000151_frontend_integration.sql`: segmento óptico/solar en armazones.
 4. `supabase/migrations/20261130051457_restrict_patient_links.sql` restringe la vinculación y la lectura clínica.
-5. `supabase/seed.sql`: seed idempotente de Ray-Ban, Oakley, Persol, Tom Ford, Essilor y ZEISS. Completa marcas faltantes y no sobrescribe las existentes.
+5. `supabase/migrations/20261130170603_retail_operations.sql` habilita caja, códigos de barras e importación.
+6. `supabase/seed.sql`: seed idempotente de Ray-Ban, Oakley, Persol, Tom Ford, Essilor y ZEISS. Completa marcas faltantes y no sobrescribe las existentes.
 
 Supabase ya proporciona `auth.users` y la primera migración instala los triggers necesarios. El seed no crea usuarios, contraseñas, pacientes, productos de demostración ni precios ficticios.
 
@@ -68,7 +69,7 @@ npx --yes supabase@2.101.0 migration list --linked
 
 La CLI ordena las migraciones por su prefijo y ejecuta el seed al final. Las marcas ya incluidas en la primera migración no se duplican porque el seed usa `ON CONFLICT (slug) DO NOTHING`.
 
-Como alternativa, el SQL Editor permite ejecutar los cuatro archivos en el orden anterior y luego `seed.sql`, con un operador de base autorizado. Esa vía no registra automáticamente el historial de la CLI: no mezclar luego un `db push` sin reconciliarlo. No ejecutar el seed desde un cliente público.
+Como alternativa, el SQL Editor permite ejecutar los cinco archivos en el orden anterior y luego `seed.sql`, con un operador de base autorizado. Esa vía no registra automáticamente el historial de la CLI: no mezclar luego un `db push` sin reconciliarlo. No ejecutar el seed desde un cliente público.
 
 ## 3. Configurar Supabase Auth y correo
 
@@ -162,3 +163,13 @@ Para comprobar el proyecto real después de configurarlo: registrar una cuenta, 
 Referencias oficiales: [SSR](https://supabase.com/docs/guides/auth/server-side/creating-a-client), [Auth por contraseña](https://supabase.com/docs/guides/auth/passwords), [datos de usuario](https://supabase.com/docs/guides/auth/managing-user-data).
 
 Para ejecutar además los recorridos de navegador, compilar la app, definir OPTIZAP_UI_TEST=1 y ejecutar la suite HTTP. Configurar OPTIZAP_BROWSER_PATH con la ruta de Chromium, Edge o Chrome, o instalar Chromium con playwright-core. Las pruebas utilizan únicamente servicios locales.
+
+## Ensayo de sustitución y activación
+
+1. En preproducción configurar un proyecto exclusivo y las tres variables de la sección 1. Ejecutar npm run build:staging con el origen HTTPS canónico. El build de Vercel preview/production también exige configuración. En otros proveedores definir OPTIZAP_REQUIRE_CONFIG=1. Tras el despliegue, npm run check:staging verifica Auth, la quinta migración y las rutas mediante lecturas. Confirmar recepción de un correo y completar la matriz de roles con cuentas de prueba del proyecto.
+2. Exportar los productos autorizados de PcOptix conservando el archivo fuente. En /dashboard/inventario descargar la plantilla del tipo correspondiente. Mapear la marca al slug existente, unidades enteras y precio unitario en MXN. Conservar SKU y código de barras como texto. Usar frames o lenses en kind y los enums de API_CONTRACT. En micas separar coatings con |. Cada lote agrupa hasta 100 filas y 60 KB. Elegir Validar lote; confrontar modelos, unidades y valor con el control de PcOptix antes de Aplicar lote. El importador crea modelos nuevos y rechaza un lote entero ante un error o duplicado.
+3. En caja, leer una etiqueta con el escáner configurado como teclado más Enter, registrar el cobro y comparar saldo inicial menos unidades vendidas con saldo final. Repetir con falta de stock y cambio de precio. Abrir el ticket por folio y seleccionar el controlador térmico en el diálogo de impresión, con el ancho de papel de la impresora y sin encabezados del navegador. La receta se imprime desde una sola consulta OD/OI. Confirmar legibilidad, márgenes y corte en la terminal física.
+4. Abrir caja en línea para descargar la copia pública del catálogo. Desconectar la red: la caja abierta permite preparar el carrito. Al recargar sin conexión aparece la consulta local por SKU/modelo, con la fecha del catálogo. El borrador y el folio pendiente sobreviven a una recarga en la misma pestaña y cuenta (sessionStorage). Recuperar la conexión, volver a caja y verificar o registrar la venta. La confirmación requiere respuesta del servidor. La navegación offline no almacena HTML privado, sesiones, tickets ni expedientes clínicos. Cerrar la pestaña descarta el borrador aún no presentado. Una solicitud pendiente conserva en localStorage el folio y el carrito, separados por operador, para verificarla al reabrir caja. Las ventas confirmadas se recuperan por folio o desde Últimos tickets.
+5. Para el corte real, congelar movimientos en PcOptix, exportar el saldo final, repetir la conciliación por lote y hacer la primera venta supervisada. Ante una diferencia, detener capturas en Optizap, conservar los folios emitidos y conciliar con la copia de origen antes de reabrir una caja. Pacientes, saldos de clientes y ventas históricas necesitan un mapeo independiente si forman parte de la exportación autorizada.
+
+El ensayo automatizado usa una base PostgreSQL embebida desechable, la aplicación Next compilada, Auth simulado y un navegador. No requiere credenciales de la sucursal. Para ejecutarlo, habilitar OPTIZAP_UI_TEST=1 como se indica arriba.

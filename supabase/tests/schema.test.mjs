@@ -86,9 +86,55 @@ test('Optizap migrations, constraints and RLS', async t => {
   await insert('frames', { ...frame, sku: 'INACTIVE-FRAME', is_active: false });
   await insert('lenses', { brand_id: uid(100), sku: 'TEST-LENS', name: 'Test lens', lens_type: 'monofocal', material: 'cr39', refractive_index: 1.5, diameter_mm: 70, price: 500 });
 
-  await t.test('enables RLS on all eight public tables', async () => {
+  const opening = [{kind:'frames',brand_slug:'ray-ban',sku:'IMPORT-01',barcode:'00123456789',name:'Ensayo',material:'acetato',shape:'redondo',color:'Negro',lens_width_mm:52,bridge_width_mm:18,temple_length_mm:140,stock:3,price:120.50}];
+  const importBatch=(data,preview)=>db.query("select public.import_stock($1::jsonb,$2) as result",[JSON.stringify(data),preview]);
+  await t.test('initial import previews, reconciles and refuses duplicate batches atomically',()=>as('authenticated',admin,async()=>{
+    const check=(await importBatch(opening,true)).rows[0].result;
+    assert.deepEqual(check,{units:3,products:1,value_mxn:361.5,preview:true});
+    assert.equal((await rows("select id from public.frames where sku='IMPORT-01'")).length,0);
+    await importBatch(opening,false);
+    assert.equal((await rows("select barcode from public.frames where sku='IMPORT-01'"))[0].barcode,'00123456789');
+    await denied(()=>importBatch(opening,false),'23505');
+  }));
+  await t.test('seller cannot import the opening balance',()=>denied(()=>as('authenticated',reception,()=>importBatch(opening,false))));
+  const retailProduct=(await rows("select id from public.frames where sku='TEST-FRAME'"))[0].id;
+  const saleLines=[{id:retailProduct,kind:'frames',quantity:2,price:1250.50}];
+  const pay=(id,items)=>db.query('select v.* from jsonb_populate_record(null::public.sales, public.checkout($1,$2::jsonb)) v',[id,JSON.stringify(items)]);
+  await db.query("update public.frames set stock=3 where id=$1",[retailProduct]);
+  await t.test('checkout issues one immutable ticket on retry and reconciles inventory',()=>as('authenticated',reception,async()=>{
+    const receipt=(await pay(uid(799),saleLines)).rows[0];
+    assert.equal(Number(receipt.total),2501);
+    assert.equal(receipt.items[0].stock_before,3);assert.equal(receipt.items[0].stock_after,1);
+    assert.equal((await pay(uid(799),saleLines)).rows[0].id,receipt.id);
+    assert.equal((await rows("select stock from public.frames where sku='TEST-FRAME'"))[0].stock,1);
+    await denied(()=>pay(uid(799),[{...saleLines[0],quantity:1}]),'23505');
+  }));
+  await t.test('a failed second line rolls back the first stock decrement',()=>as('authenticated',reception,async()=>{
+    await db.exec('savepoint before_sale');
+    await denied(()=>pay(uid(800),[...saleLines,{id:uid(999),kind:'lenses',price:1,quantity:1}]),'P0409');
+    await db.exec('rollback to savepoint before_sale');
+    assert.equal((await rows("select stock from public.frames where sku='TEST-FRAME'"))[0].stock,3);
+    assert.equal(await count('sales'),0);
+  }));
+  await t.test('revalidates prices and refuses overselling',async()=>{
+    for(const adjustment of [{price:1},{quantity:4}])await denied(()=>as('authenticated',reception,()=>pay(uid(801),[{...saleLines[0],...adjustment}])),'P0409');
+  });
+  await t.test('receipt reads are restricted to cashier and admin', async()=>{
+    await db.query("insert into public.sales(id,cashier_id,request_items,items,total) values ($1,$2,'[]','[]',0)",[uid(810),reception]);
+    for(const [user,expected] of [[admin,1],[reception,1],[client,0],[opto,0]]){
+      await as('authenticated',user,async()=>assert.equal(await count('sales'),expected));
+    }
+    await denied(()=>as('anon',null,()=>count('sales')));
+    await denied(()=>as('authenticated',reception,()=>db.exec("update public.sales set total=0")));
+    await db.query("delete from public.sales where id=$1",[uid(810)]);
+  });
+  await t.test('client and optometrist cannot issue receipts',async()=>{
+    for(const actor of [client,opto])await denied(()=>as('authenticated',actor,()=>pay(uid(802),saleLines)));
+  });
+
+  await t.test('enables RLS on all nine public tables', async () => {
     const tables = await rows("select relname, relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and relkind='r'");
-    assert.equal(tables.length, 8);
+    assert.equal(tables.length, 9);
     assert.ok(tables.every(r => r.relrowsecurity));
   });
   await t.test('TypeScript Rows, Inserts and relationships match PostgreSQL metadata', async () => {

@@ -10,6 +10,7 @@ export function fail(error: { code?: string } | null): void {
   if (!error) return;
   switch (error.code) {
     case "23P01": throw new ServiceError("SLOT_UNAVAILABLE", "El horario ya está ocupado para el paciente o el optometrista. Elige otro horario.", 409);
+    case "P0409": throw new ServiceError("CONFLICT","El stock o el precio cambió. Revisa el carrito.",409);
     case "23505": throw new ServiceError("CONFLICT", "Ya existe un registro con esos datos únicos.", 409);
     case "42501": throw new ServiceError("FORBIDDEN", "No tienes permiso para realizar esta operación.", 403);
     case "23503": case "23514": case "23502": case "22P02": case "22007": case "22008": case "22003":

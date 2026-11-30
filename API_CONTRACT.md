@@ -183,7 +183,7 @@ npx --yes supabase@2.101.0 db push --linked --dry-run
 npx --yes supabase@2.101.0 db push --linked
 ```
 
-No se ejecutaron estos comandos remotos en esta entrega. La configuración local expone public/graphql_public; **private no debe añadirse** a los esquemas de la Data API. Las seis marcas forman parte de la primera migración y `supabase/seed.sql` permite completarlas de forma idempotente sin sobrescribir marcas existentes. En una instalación nueva ejecutar las cuatro migraciones y luego el seed; ver SETUP_SUPABASE.md.
+No se ejecutaron estos comandos remotos en esta entrega. La configuración local expone public/graphql_public; **private no debe añadirse** a los esquemas de la Data API. Las seis marcas forman parte de la primera migración y `supabase/seed.sql` permite completarlas de forma idempotente sin sobrescribir marcas existentes. En una instalación nueva ejecutar las cinco migraciones y luego el seed; ver SETUP_SUPABASE.md.
 
 Referencias de implementación: [RLS](https://supabase.com/docs/guides/database/postgres/row-level-security), [datos de usuario](https://supabase.com/docs/guides/auth/managing-user-data), [privilegios por columna](https://supabase.com/docs/guides/database/postgres/column-level-security).
 
@@ -336,11 +336,25 @@ Los IDs de demostración con prefijos como u100… o p100… no son UUID válido
 
 Los filtros adicionales aceptados por listProducts son segment (solo frames), material (validado contra el enum de cada kind) y sort (featured = orden estable name/id; price_asc o price_desc = price/id). No enviar segment a lenses. Una categoría sin resultados puede indicar que falta clasificar los armazones existentes; no se genera clasificación automática a partir de nombres/SKU.
 
-Aplicar las cuatro migraciones en orden antes de habilitar las vistas operativas.
+Aplicar las cinco migraciones en orden antes de habilitar las vistas operativas.
 
 ## Vinculación de pacientes
 
 Recepción, optometría y administración pueden crear pacientes por POST /api/patients. Solo admin puede asignar profile_id en el alta o modificar el vínculo mediante PATCH /api/patients/:id/link con PatientLinkInput { profile_id: UUID de cliente o null }. Devuelve {data: Patient} (200), 403 por rol, 404 por paciente ausente, 400 por cuenta no cliente y 409 si la cuenta ya tiene paciente. La cuarta migración conserva los vínculos existentes.
+
+## Caja e inventario
+
+La quinta migración añade barcode opcional y único por tipo de producto. El lector HID admite SKU o barcode, incluidos ceros iniciales, con Enter como terminador. Si coinciden dos referencias hay que resolver el tipo o el SKU exacto.
+
+| Método y ruta | Permisos y entrada | Salida |
+| --- | --- | --- |
+| POST /api/inventory/import | Admin. JSON con csv (UTF-8, coma, hasta 100 filas) y preview booleano | ImportSummary con products, units, value_mxn y preview; lote atómico. Un SKU duplicado devuelve 409. |
+| PATCH /api/inventory/:kind/:id | Admin. price, stock, is_active y updated_at de la última lectura | Producto actualizado. 409 si cambió desde esa lectura. |
+| POST /api/sales | Admin o vendedor. id UUID de operación e items con kind (frames/lenses), id del producto, quantity 1–999 y price MXN esperado. | 201 con SaleReceipt. PostgreSQL fija el precio, descuenta stock y guarda el ticket en la misma transacción. Repetir la misma solicitud desde la misma cuenta devuelve el ticket existente. |
+| GET /api/sales/:id | UUID del folio. Misma política por operador | SaleReceipt o 404 para folios ausentes o invisibles. |
+| GET /api/sales | Admin ve todas las ventas; vendedor solo las propias | Hasta 50 SaleReceipt recientes, de más nueva a más antigua. |
+
+La tabla sales es de solo lectura para la Data API autenticada, con RLS. Guarda folio, operador, fecha, líneas inmutables (SKU, producto, precio, cantidad y existencias anterior/posterior), solicitud original y total. La API omite request_items. checkout e import_stock tienen firmas tipadas en database.ts. Un 409 en caja requiere revisar existencias o precio. Tras un fallo de transporte, conservar folio y contenido y repetir el POST antes de abrir otra venta. Registrar una venta cobrada documenta un cobro efectuado por el operador.
 
 ## Pendientes para Backend
 

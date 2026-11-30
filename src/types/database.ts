@@ -36,6 +36,7 @@ type FrameRow = Timestamps & {
   id: string;
   brand_id: string;
   sku: string;
+  barcode: string | null;
   name: string;
   material: FrameMaterial;
   shape: FrameShape;
@@ -59,6 +60,7 @@ export type Lens = Timestamps & {
   id: string;
   brand_id: string;
   sku: string;
+  barcode: string | null;
   name: string;
   lens_type: LensType;
   material: LensMaterial;
@@ -133,6 +135,7 @@ type Table<Row, Required extends keyof Row, Relationships extends unknown[] = []
 export type Database = {
   public: {
     Tables: {
+      sales: Table<SaleRow,"id"|"cashier_id"|"items"|"request_items"|"total">;
       profiles: Table<UserProfile, "id" | "email">;
       brands: Table<BrandRow, "name" | "slug">;
       frames: Table<FrameRow, "brand_id" | "sku" | "name" | "material" | "shape" | "color" | "lens_width_mm" | "bridge_width_mm" | "temple_length_mm" | "price", [
@@ -157,6 +160,8 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
+      checkout: { Args:{p_id:string;p_items:Json}; Returns:SaleRow };
+      import_stock: { Args:{p_rows:Json;p_preview:boolean}; Returns:ImportSummary };
       get_available_slots: {
         Args: { p_date: string; p_optometrist_id: string; p_duration_minutes?: number };
         Returns: AvailableSlot[];
@@ -179,6 +184,10 @@ export type Database = {
     CompositeTypes: { [_ in never]: never };
   };
 };
+export type SaleItem = { kind:ProductKind; id:string; quantity:number; price:number };
+export type SaleReceipt = { id:string; cashier_id:string; created_at:string; items:(SaleItem & {sku:string;name:string;stock_before:number;stock_after:number})[]; total:number };
+export type SaleRow = SaleReceipt & {request_items:SaleItem[]};
+export type ImportSummary = {products:number;units:number;value_mxn:number;preview:boolean};
 export type TableName = keyof Database["public"]["Tables"];
 export type Tables<T extends TableName> = Database["public"]["Tables"][T]["Row"];
 export type TablesInsert<T extends TableName> = Database["public"]["Tables"][T]["Insert"];

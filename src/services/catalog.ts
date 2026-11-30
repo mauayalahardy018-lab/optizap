@@ -4,7 +4,7 @@ import { boolean, choice, decimal, fail, found, invalid, nullable, number, page,
 const category = choice(["lujo", "deportivo", "moda", "accesible", "infantil"]);
 const price = decimal(0,9999999999.99);
 const common = {
-  brand_id: uuid, sku: text(100), name: text(200), price, currency: choice(["MXN"]),
+  brand_id: uuid, sku: text(100), barcode: nullable(text(100)), name: text(200), price, currency: choice(["MXN"]),
   stock: number(0,2147483647,true), image_url: nullable(text(2000)), is_active: boolean,
 };
 const rules = {

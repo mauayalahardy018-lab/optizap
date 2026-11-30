@@ -1,3 +1,4 @@
+import { checkout,receiptById,recentSales,adjustStock,importInventory } from "./retail";
 import type { ApiResponse } from "../types/database";
 import { createCatalogService, productKind } from "./catalog";
 import { createAppointmentService } from "./appointments";
@@ -73,6 +74,11 @@ export async function handleApi(request: Request, clientFactory: () => Promise<C
       else if (path.length === 3 && method === "PATCH") data = await catalog.updateProduct(kind,path[2],await body(request));
       else if (path.length === 3 && method === "DELETE") data = await catalog.deactivateProduct(kind,path[2]);
       else throw new ServiceError("NOT_FOUND","Ruta no encontrada.",404);
+    } else if (path.join("/") === "sales" && method === "POST") { data=await checkout(db,await body(request)); status=201;
+    } else if (path.join("/") === "sales" && method === "GET") { data=await recentSales(db);
+    } else if (path[0]==="sales" && path.length===2 && method==="GET") { data=await receiptById(db,path[1]);
+    } else if (path.join("/") === "inventory/import" && method === "POST") { data=await importInventory(db,await body(request));
+    } else if (path[0] === "inventory" && path.length===3 && method==="PATCH") { data=await adjustStock(db,path[1],path[2],await body(request));
     } else if (path.join("/") === "optometrists" && method === "GET") {
       if (Object.keys(query).length) invalid("El directorio no acepta parámetros de consulta.");
       data = await appointments.listOptometrists();
