@@ -16,15 +16,16 @@ import {
 } from "lucide-react";
 import type { Brand, FrameMaterial, LensMaterial } from "@/types/database";
 import {
-  MOCK_BRANDS,
-  MOCK_CATALOG_ITEMS,
+
+
   catalogProductToItem,
   formatFrameMeasurements,
   formatPriceMXN,
   type CatalogItem,
   type CatalogProductCategory,
-} from "./mockCatalogData";
+} from "./catalogItems";
 import {
+  readPages,
   fetchBrandsApi,
   fetchCatalogProductsApi,
 } from "@/components/providers/apiClient";
@@ -61,10 +62,12 @@ export function CatalogExplorer({
 }: {
   showHeader?: boolean;
 }) {
-  const [brands, setBrands] = useState<Brand[]>(MOCK_BRANDS);
+  const [brands, setBrands] = useState<Brand[]>([]);
   const [apiItems, setApiItems] = useState<CatalogItem[] | null>(null);
   const [isLoadingCatalog, setIsLoadingCatalog] = useState<boolean>(false);
-  const [dataSource, setDataSource] = useState<"supabase" | "demo">("demo");
+  const [catalogError,setCatalogError] = useState("");
+  const [brandError,setBrandError] = useState("");
+  const [page,setPage] = useState(0);
 
   const [selectedBrandSlug, setSelectedBrandSlug] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<
@@ -84,12 +87,12 @@ export function CatalogExplorer({
     let cancelled = false;
     fetchBrandsApi()
       .then((realBrands) => {
-        if (!cancelled && realBrands.length > 0) {
+        if (!cancelled) {
           setBrands(realBrands);
         }
       })
       .catch(() => {
-        // Fallback silencioso a MOCK_BRANDS si el backend aún no tiene .env configurado
+        if (!cancelled) setBrandError("No se pudieron cargar las marcas.");
       });
     return () => {
       cancelled = true;
@@ -102,6 +105,9 @@ export function CatalogExplorer({
 
     const fetchFromBackend = async () => {
       setIsLoadingCatalog(true);
+      setCatalogError("");
+      setApiItems(null);
+      setPage(0);
       try {
         const selectedBrand =
           selectedBrandSlug === "all"
@@ -132,7 +138,7 @@ export function CatalogExplorer({
 
         const [framesPage, lensesPage] = await Promise.all([
           shouldQueryFrames
-            ? fetchCatalogProductsApi("frames", {
+            ? readPages(offset => fetchCatalogProductsApi("frames", { offset,
               brand_id: brandId,
               segment: segmentFilter,
               material: isFrameMaterial
@@ -140,46 +146,37 @@ export function CatalogExplorer({
                 : undefined,
               sort: sortOrder,
               search: searchQuery.trim() || undefined,
-              limit: 50,
-            })
+              limit: 100,
+            }))
             : Promise.resolve(null),
           shouldQueryLenses
-            ? fetchCatalogProductsApi("lenses", {
+            ? readPages(offset => fetchCatalogProductsApi("lenses", { offset,
               brand_id: brandId,
               material: isLensMaterial
                 ? (selectedMaterial as LensMaterial)
                 : undefined,
               sort: sortOrder,
               search: searchQuery.trim() || undefined,
-              limit: 50,
-            })
+              limit: 100,
+            }))
             : Promise.resolve(null),
         ]);
 
         if (cancelled) return;
 
-        const mappedFrames = (framesPage?.items ?? []).map((p) =>
+        const mappedFrames = (framesPage ?? []).map((p) =>
           catalogProductToItem(p, "frames")
         );
-        const mappedLenses = (lensesPage?.items ?? []).map((p) =>
+        const mappedLenses = (lensesPage ?? []).map((p) =>
           catalogProductToItem(p, "lenses")
         );
         const combined = [...mappedFrames, ...mappedLenses];
 
-        if (combined.length > 0) {
-          setApiItems(combined);
-          setDataSource("supabase");
-        } else {
-          // Si la base de datos aún no tiene productos sembrados (solo las 6 marcas de la migración),
-          // mostramos el catálogo demo local cuando no hay resultados en una consulta general,
-          // o el array vacío si ya está en modo supabase activo
-          setApiItems(null);
-          setDataSource("demo");
-        }
+        setApiItems(combined);
       } catch {
         if (!cancelled) {
           setApiItems(null);
-          setDataSource("demo");
+          setCatalogError("No se pudieron consultar los productos.");
         }
       } finally {
         if (!cancelled) {
@@ -221,65 +218,7 @@ export function CatalogExplorer({
       return apiItems;
     }
 
-    const q = searchQuery.trim().toLowerCase();
-
-    const filtered = MOCK_CATALOG_ITEMS.filter((item) => {
-      if (selectedBrandSlug !== "all" && item.brand.slug !== selectedBrandSlug) {
-        return false;
-      }
-
-      if (selectedCategory !== "all" && item.categoryKey !== selectedCategory) {
-        return false;
-      }
-
-      if (selectedMaterial !== "all") {
-        const rawMaterial =
-          item.kind === "frame" ? item.frame.material : item.lens.material;
-        if (rawMaterial !== selectedMaterial) {
-          return false;
-        }
-      }
-
-      if (q.length > 0) {
-        const sku = (
-          item.kind === "frame" ? item.frame.sku : item.lens.sku
-        ).toLowerCase();
-        const name = (
-          item.kind === "frame" ? item.frame.name : item.lens.name
-        ).toLowerCase();
-        const brandName = item.brand.name.toLowerCase();
-        const matDisplay = item.materialDisplay.toLowerCase();
-
-        if (
-          !sku.includes(q) &&
-          !name.includes(q) &&
-          !brandName.includes(q) &&
-          !matDisplay.includes(q)
-        ) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-
-    if (sortOrder === "price_asc") {
-      return [...filtered].sort((a, b) => {
-        const pa = a.kind === "frame" ? a.frame.price : a.lens.price;
-        const pb = b.kind === "frame" ? b.frame.price : b.lens.price;
-        return pa - pb;
-      });
-    }
-
-    if (sortOrder === "price_desc") {
-      return [...filtered].sort((a, b) => {
-        const pa = a.kind === "frame" ? a.frame.price : a.lens.price;
-        const pb = b.kind === "frame" ? b.frame.price : b.lens.price;
-        return pb - pa;
-      });
-    }
-
-    return filtered;
+    return [];
   }, [
     apiItems,
     selectedBrandSlug,
@@ -307,17 +246,7 @@ export function CatalogExplorer({
                 <Sparkles className="h-3.5 w-3.5" />
                 Catálogo Oficial Autorizado
               </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${dataSource === "supabase"
-                    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-600/20"
-                    : "bg-slate-100 text-slate-600"
-                  }`}
-              >
-                <Database className="h-3 w-3" />
-                {dataSource === "supabase"
-                  ? "Conectado a /api/catalog"
-                  : "Catálogo Demo / Fallback"}
-              </span>
+
             </div>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
               Marcas Internacionales, Armazones y Micas Oftálmicas
@@ -382,9 +311,7 @@ export function CatalogExplorer({
 
           {brands.map((brand) => {
             const isSelected = selectedBrandSlug === brand.slug;
-            const count = MOCK_CATALOG_ITEMS.filter(
-              (i) => i.brand.slug === brand.slug
-            ).length;
+
 
             return (
               <button
@@ -410,7 +337,7 @@ export function CatalogExplorer({
                   {brand.name}
                 </span>
                 <span className="mt-0.5 text-[11px] text-slate-500">
-                  {brand.frames_count ?? count} referencias
+                  {brand.frames_count !== undefined && brand.frames_count + " armazones"}
                 </span>
               </button>
             );
@@ -509,18 +436,15 @@ export function CatalogExplorer({
       </div>
 
       {/* Grid de tarjetas de productos */}
-      {filteredItems.length === 0 ? (
+      {(catalogError || brandError) && <p role="alert">{catalogError || brandError}</p>}
+      {isLoadingCatalog ? <p>Cargando catálogo…</p> : catalogError ? null : filteredItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <Search className="h-8 w-8 text-slate-400" />
           <h3 className="mt-3 text-base font-semibold text-slate-900">
             No encontramos productos con esos filtros
           </h3>
           <p className="mt-1 max-w-md text-xs text-slate-500">
-            Prueba buscando otro código SKU (por ejemplo{" "}
-            <code className="font-mono text-slate-700">RB5154-2000</code>,{" "}
-            <code className="font-mono text-slate-700">OX5132</code> o{" "}
-            <code className="font-mono text-slate-700">ESS-VX</code>) o
-            restablece los filtros activos.
+            Busca otro SKU o restablece los filtros.
           </p>
           <button
             type="button"
@@ -532,7 +456,7 @@ export function CatalogExplorer({
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredItems.map((item) => {
+          {filteredItems.slice(page*24,(page+1)*24).map((item) => {
             const isFrame = item.kind === "frame";
             const id = isFrame ? item.frame.id : item.lens.id;
             const sku = isFrame ? item.frame.sku : item.lens.sku;
@@ -653,6 +577,7 @@ export function CatalogExplorer({
       )}
 
       {/* Modal de detalle y agendamiento en sucursal */}
+      {filteredItems.length > 24 && <nav aria-label="Páginas del catálogo"><button disabled={!page} onClick={()=>setPage(page-1)}>Anterior</button> · {page+1} / {Math.ceil(filteredItems.length/24)} · <button disabled={(page+1)*24 >= filteredItems.length} onClick={()=>setPage(page+1)}>Siguiente</button></nav>}
       <ProductDetailModal
         item={activeModalItem}
         onClose={() => setActiveModalItem(null)}

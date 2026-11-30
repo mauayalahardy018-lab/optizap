@@ -15,20 +15,8 @@ export function Footer() {
               <span className="text-lg font-bold text-slate-900">Optizap</span>
             </div>
             <p className="max-w-md text-sm text-slate-500">
-              Clínica de optometría avanzada y boutique autorizada de alta gama.
-              Distribuidores certificados de Ray-Ban, Oakley, Persol, Tom Ford,
-              Essilor y ZEISS en México.
+              Visión OptiGold · Catálogo, agenda y atención optométrica.
             </p>
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-xs text-slate-500">
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 text-sky-600" />
-                Av. Presidente Masaryk 420, Polanco, CDMX
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Phone className="h-3.5 w-3.5 text-sky-600" />
-                +52 (55) 5280 9400
-              </span>
-            </div>
           </div>
 
           <div>
