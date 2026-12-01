@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   AlertTriangle,
@@ -48,12 +49,17 @@ import {fetchUsersApi,readPages,updateUserRoleApi} from "@/components/providers/
 import {useResource} from "@/components/providers/useResource";
 const listUsers=()=>readPages(offset=>fetchUsersApi({offset,limit:100}));
 export default function UsuariosAdminPage() {
+  return <React.Suspense fallback={<p>Cargando usuarios…</p>}><Directorio /></React.Suspense>;
+}
+
+function Directorio() {
   const { activeRole,currentUser,refreshSession } = useRole();
   const [version,setVersion]=useState(0);
   const result=useResource(listUsers,version);
   const users=result.data ?? [];
   const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<"all" | UserRole>("all");
+  const selectedRole = useSearchParams().get("rol");
+  const roleFilter = selectedRole && Object.hasOwn(ROLE_LABELS, selectedRole) ? selectedRole : "all";
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [lastUpdatedInfo, setLastUpdatedInfo] = useState<{
@@ -247,10 +253,11 @@ export default function UsuariosAdminPage() {
           {(
             ["all", "admin", "optometrista", "vendedor", "cliente"] as const
           ).map((r) => (
-            <button
+            <Link
               key={r}
-              type="button"
-              onClick={() => setRoleFilter(r)}
+              href={r === "all" ? "/dashboard/usuarios" : "/dashboard/usuarios?rol=" + r}
+              scroll={false}
+              aria-current={roleFilter === r ? "page" : undefined}
               className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                 roleFilter === r
                   ? "bg-slate-900 text-white"
@@ -262,7 +269,7 @@ export default function UsuariosAdminPage() {
                 : r === "vendedor"
                   ? "Recepción (vendedor)"
                   : ROLE_LABELS[r].label}
-            </button>
+            </Link>
           ))}
         </div>
       </div>
@@ -283,6 +290,12 @@ export default function UsuariosAdminPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
+              {filteredUsers.length === 0 && (
+                <tr><td colSpan={5} className="px-6 py-5" role="status">
+                  {result.data ? (search.trim() ? "Ningún usuario coincide con tu búsqueda." :
+                    roleFilter === "all" ? "Todavía no hay cuentas registradas." : "Todavía no hay cuentas con este rol.") : "Cargando usuarios…"}
+                </td></tr>
+              )}
               {filteredUsers.map((user) => {
                 const roleMeta = ROLE_LABELS[user.role];
                 const initials = (user.full_name ?? user.email)

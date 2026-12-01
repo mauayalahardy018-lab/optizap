@@ -104,6 +104,17 @@ export default function Dashboard() {
         {(currentUser?.role==="admin" || currentUser?.role==="vendedor") && <Link href="/dashboard/caja">Caja y tickets</Link>}
         <Link href="/catalogo">Catálogo</Link>
       </nav>
+      {currentUser?.role === "admin" && (
+        <section aria-labelledby="usuarios-por-rol">
+          <h2 id="usuarios-por-rol">Ver usuarios por rol</h2>
+          <nav aria-labelledby="usuarios-por-rol" className="flex flex-wrap gap-x-6 gap-y-2">
+            <Link href="/dashboard/usuarios?rol=optometrista">Optometristas</Link>
+            <Link href="/dashboard/usuarios?rol=vendedor">Recepción / Vendedores</Link>
+            <Link href="/dashboard/usuarios?rol=cliente">Clientes</Link>
+            <Link href="/dashboard/usuarios?rol=admin">Administradores</Link>
+          </nav>
+        </section>
+      )}
       <section>
         <h2>Próximas citas</h2>
         {agenda.error && <p role="alert">{agenda.error}</p>}
