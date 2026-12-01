@@ -36,6 +36,13 @@ const CATEGORY_TABS: {
     { key: "micas_tratamientos", label: "Micas/Tratamientos" },
   ];
 
+const lensGuide = [
+  { brand: "Essilor", name: "Eyezen Start", description: "Micas monofocales", image: "eyezen", alt: "Imagen de Eyezen Start de Essilor" },
+  { brand: "Essilor", name: "Varilux", description: "Micas progresivas", image: "varilux", alt: "Detalle de la campaña Varilux en tonos azules" },
+  { brand: "ZEISS", name: "SmartLife", description: "Micas de uso diario", image: "smartlife", alt: "Personas de distintas edades con lentes ZEISS SmartLife" },
+  { brand: "ZEISS", name: "DriveSafe", description: "Micas para conducir con tratamiento antirreflejante DuraVision", image: "drivesafe", alt: "Vista desde el volante en una carretera mojada" },
+];
+
 const FRAME_MATERIALS = new Set<string>([
   "acetato",
   "metal",
@@ -53,8 +60,10 @@ const LENS_MATERIALS = new Set<string>([
 
 export function CatalogExplorer({
   showHeader = true,
+  initialCategory = "all",
 }: {
   showHeader?: boolean;
+  initialCategory?: "all" | CatalogProductCategory;
 }) {
   const [brands, setBrands] = useState<Brand[]>([]);
   const [apiItems, setApiItems] = useState<CatalogItem[] | null>(null);
@@ -66,7 +75,7 @@ export function CatalogExplorer({
   const [selectedBrandSlug, setSelectedBrandSlug] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<
     "all" | CatalogProductCategory
-  >("all");
+  >(initialCategory);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedMaterial, setSelectedMaterial] = useState<string>("all");
   const [sortOrder, setSortOrder] = useState<
@@ -222,6 +231,12 @@ export function CatalogExplorer({
     sortOrder,
   ]);
 
+  const references = selectedCategory === "micas_tratamientos" && selectedMaterial === "all"
+    ? lensGuide.filter(({brand, name, description}) =>
+        (selectedBrandSlug === "all" || selectedBrandSlug === brand.toLowerCase()) &&
+        (brand + " " + name + " " + description).toLowerCase().includes(searchQuery.trim().toLowerCase()))
+    : [];
+
   const resetFilters = () => {
     setSelectedBrandSlug("all");
     setSelectedCategory("all");
@@ -325,9 +340,26 @@ export function CatalogExplorer({
         </div>
       </div>
 
+      {references.length > 0 && (
+        <section aria-label="Guía de micas y tratamientos">
+          <h2 className="mb-4 text-xl font-semibold">Guía de micas y tratamientos</h2>
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {references.map(({brand, name, description, image, alt}) => (
+              <figure key={image} className="overflow-hidden rounded-xl border bg-white">
+                <img className="aspect-[2/1] w-full bg-stone-50 object-contain" src={"/catalogo/" + image + ".webp"} alt={alt} />
+                <figcaption className="p-4">
+                  <strong>{brand} {name}</strong>
+                  <p className="mt-1 text-sm">{description}</p>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Grid de tarjetas de productos */}
       {(catalogError || brandError) && <p role="alert">{catalogError || brandError}</p>}
-      {isLoadingCatalog ? <p>Cargando catálogo…</p> : catalogError ? null : filteredItems.length === 0 ? (
+      {isLoadingCatalog ? <p>Cargando catálogo…</p> : catalogError ? null : filteredItems.length === 0 && references.length > 0 ? null : filteredItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
           <Search className="h-8 w-8 text-slate-400" />
           <h3 className="mt-3 text-base font-semibold text-slate-900">
