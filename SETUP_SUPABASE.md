@@ -189,3 +189,5 @@ Con SMTP personalizado, las plantillas pueden admitir un navegador diferente en 
 <a href="{{ .ConfirmationURL }}">Continuar</a>
 {{ end }}
 ```
+
+El proyecto Optizap tiene aplicada la migración bank_terminal_receipts. El archivo local lleva la versión 20261201052306 y el historial remoto la registra como 20261201052752.
