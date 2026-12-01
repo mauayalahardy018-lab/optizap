@@ -146,7 +146,7 @@ export function RoleProvider({ children }: { children: React.ReactNode }) {
   } else if (restricted && denied) content = <p>Acceso restringido.</p>;
   return (
     <Context.Provider
-      key={(session.currentUser?.id ?? "guest") + ":" + role}
+      key={path === "/recuperar" ? path : (session.currentUser?.id ?? "guest") + ":" + role}
       value={session}
     >
       {content}
