@@ -173,7 +173,8 @@ export default function Inventory() {
             disabled={busy}
             accept=".csv,text/csv"
             onChange={async (e) => {
-              const file = e.target.files?.[0];
+              const input = e.currentTarget;
+              const file = input.files?.[0];
               setCsv("");
               setPreview(null);
               setMsg("");
@@ -182,7 +183,15 @@ export default function Inventory() {
                 setMsg("Divide el archivo en lotes menores de 60 KB.");
                 return;
               }
-              setCsv(await file.text());
+              setBusy(true);
+              try {
+                setCsv(await file.text());
+              } catch {
+                setMsg("No se pudo leer el archivo CSV. Selecciónalo de nuevo.");
+              } finally {
+                setBusy(false);
+                input.value = "";
+              }
             }}
           />
         </label>

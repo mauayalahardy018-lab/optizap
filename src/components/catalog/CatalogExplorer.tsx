@@ -389,7 +389,7 @@ export function CatalogExplorer({
                         SKU: {sku}
                       </span>
                       <span className="text-[11px] font-medium text-emerald-700">
-                        {stock > 0 ? `En stock (${stock})` : "Agotado"}
+                        {stock > 0 ? `En stock (${stock})` : "Sin existencias en sucursal"}
                       </span>
                     </div>
 
@@ -424,7 +424,7 @@ export function CatalogExplorer({
                   <div className="flex items-baseline justify-between">
                     <div>
                       <span className="block text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                        {isFrame ? "Precio Contado" : "Precio por Mica"}
+                        {stock === 0 ? "Precio de referencia" : isFrame ? "Precio de contado" : "Precio por mica"}
                       </span>
                       <span className="text-xl font-bold text-slate-900">
                         {formatPriceMXN(price)}

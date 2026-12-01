@@ -87,7 +87,7 @@ export function ProductDetailModal({ item, onClose }: ProductDetailModalProps) {
               <div className="rounded-xl bg-slate-50 p-4 ring-1 ring-slate-200/80">
                 <div className="flex items-baseline justify-between">
                   <span className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                    Precio {isFrame ? "Armazón" : "por Mica Individual"}
+                    {stock === 0 ? "Precio de referencia" : isFrame ? "Precio del armazón" : "Precio por mica"}
                   </span>
                   <span className="text-xs font-semibold text-emerald-700">
                     {stock} disponibles en clínica

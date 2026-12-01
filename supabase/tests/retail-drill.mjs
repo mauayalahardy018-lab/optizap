@@ -27,6 +27,8 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
       "insert into auth.users(id,email) values ($1,'drill@example.test')",
       [actor],
     );
+    const staffId = "00000000-0000-4000-8000-000000000002";
+    await db.query("insert into auth.users(id,email) values ($1,$2)", [staffId, "recepcion@example.test"]);
     async function setRole(role) {
       await db.query("update public.profiles set role=$1 where id=$2", [
         role,
@@ -36,7 +38,7 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
         const url = new URL(req.url, origin),
           table = url.pathname.split("/").pop();
         if (
-          !["import_stock", "checkout", "sales", "frames", "lenses"].includes(
+          !["import_stock", "checkout", "sales", "frames", "lenses", "profiles"].includes(
             table,
           )
         )
@@ -48,6 +50,17 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
               "select set_config('request.jwt.claim.sub',$1,true)",
               [actor],
             );
+            if (table === "profiles") {
+              const id = url.searchParams.get("id")?.slice(3);
+              if (req.method === "PATCH") {
+                const updated = await tx.query("update public.profiles set role=$1 where id=$2 returning *", [body.role, id]);
+                return updated.rows[0] ?? null;
+              }
+              if (id) return (await tx.query("select * from public.profiles where id=$1", [id])).rows;
+              const {rows} = await tx.query("select * from public.profiles order by created_at,id");
+              res.setHeader("Content-Range", "0-" + (rows.length - 1) + "/" + rows.length);
+              return rows;
+            }
             if (table === "import_stock")
               return (
                 await tx.query("select public.import_stock($1,$2) v", [
@@ -122,12 +135,16 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
     );
     let page = await context.newPage();
     page.setDefaultTimeout(12000);
+    await page.goto(origin + "/dashboard/usuarios");
+    const recipient = page.getByRole("row").filter({hasText: "recepcion@example.test"});
+    await recipient.getByRole("combobox").selectOption("vendedor");
+    await recipient.getByText("Recepción / Ventas", {exact: true}).waitFor();
+    assert.equal((await db.query("select role from public.profiles where id=$1", [staffId])).rows[0].role, "vendedor");
     await page.goto(origin + "/dashboard/inventario");
-    await page
-      .getByLabel("Contenido CSV")
-      .fill(
-        "kind,brand_slug,sku,barcode,name,material,shape,color,lens_width_mm,bridge_width_mm,temple_length_mm,price,stock\nframes,ray-ban,DRILL-1,0000142,Modelo ensayo,acetato,redondo,Negro,52,18,140,125,3",
-      );
+    await page.getByLabel("Archivo CSV").setInputFiles({
+      name: "armazones.csv", mimeType: "text/csv",
+      buffer: Buffer.from("kind,brand_slug,sku,barcode,name,material,shape,color,lens_width_mm,bridge_width_mm,temple_length_mm,price,stock\nframes,ray-ban,DRILL-1,0000142,Modelo ensayo,acetato,redondo,Negro,52,18,140,125,3"),
+    });
     await page.getByRole("button", { name: "Validar lote" }).click();
     await page
       .getByText("Vista previa: 1 modelos, 3 unidades, valor MXN 375")

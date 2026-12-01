@@ -229,6 +229,8 @@ La vista `/recuperar` solicita un correo mediante Supabase Auth. Para un interca
 
 ### Catálogo
 
+El lote opcional `supabase/catalogo-referencia.sql` añade seis armazones documentados con foto y precio de referencia MXN. No sustituye productos existentes. El stock inicial es cero. Las vistas de catálogo leen los productos de Supabase.
+
 | Método de createCatalogService(db) | Endpoint | Entrada | T de respuesta |
 | --- | --- | --- | --- |
 | getBrands() | GET /api/brands | Sin parámetros | Brand[] activas |
