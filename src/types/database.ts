@@ -235,3 +235,8 @@ export type AuthRegisterResult = { user: AuthUserSummary | null; requires_email_
 export type AuthLogoutResult = { signed_out: true };
 export type ApiErrorCode = "VALIDATION_ERROR" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "SLOT_UNAVAILABLE" | "UNAVAILABLE" | "INTERNAL_ERROR" | "INVALID_CREDENTIALS" | "EMAIL_NOT_CONFIRMED" | "RATE_LIMITED" | "INVALID_CONFIRMATION";
 export type ApiResponse<T> = { data: T } | { error: { code: ApiErrorCode; message: string } };
+
+export type RecoveryEmailInput = Pick<AuthLoginInput, "email">;
+export type NewPasswordInput = Pick<AuthLoginInput, "password">;
+export type RecoveryEmailResult = { requested: true };
+export type NewPasswordResult = { updated: true };

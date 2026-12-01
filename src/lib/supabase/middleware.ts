@@ -4,6 +4,7 @@ import type { Database } from "../../types/database";
 import { AUTH_CACHE_HEADERS, readServerSupabaseConfig } from "./config";
 
 export async function updateSession(request: NextRequest) {
+  const canonical = process.env.SITE_URL ? new URL(process.env.SITE_URL) : null;
   const config = readServerSupabaseConfig();
   let response = NextResponse.next({ request });
   const path = request.nextUrl.pathname.replace(/\/+$/, "");
@@ -43,7 +44,7 @@ export async function updateSession(request: NextRequest) {
   if (restricted) {
     if (error && error.name !== "AuthSessionMissingError" && ![400,401,403].includes(error.status ?? 0)) return unavailable();
     if (!data.user || data.user.is_anonymous) {
-      const login = new URL("/login",request.url);
+      const login = new URL("/login", canonical?.origin ?? request.url);
       login.searchParams.set("next",path + request.nextUrl.search);
       return finish(NextResponse.redirect(login));
     }

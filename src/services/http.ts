@@ -54,6 +54,8 @@ export async function handleApi(request: Request, clientFactory: () => Promise<C
     if (path[0] === "auth" && path.length === 2) {
       const auth = createAuthService(db);
       if (path[1] === "login" && method === "POST") data = await auth.login(await body(request));
+      else if (path[1] === "recover" && method === "POST") data = await auth.requestRecovery(await body(request));
+      else if (path[1] === "password" && method === "POST") data = await auth.savePassword(await body(request));
       else if (path[1] === "register" && method === "POST") {
         const result = await auth.register(await body(request));
         data = result; status = result.requires_email_confirmation ? 202 : 201;
@@ -109,6 +111,12 @@ export async function handleApi(request: Request, clientFactory: () => Promise<C
     } else throw new ServiceError("NOT_FOUND","Ruta no encontrada.",404);
     return response({ data },status);
   } catch (error) {
+    if (error instanceof ServiceError && ["INVALID_CONFIRMATION","VALIDATION_ERROR"].includes(error.code) &&
+        new URL(request.url).pathname === "/api/auth/callback" && request.method === "GET" &&
+        request.headers.get("accept")?.includes("text/html")) {
+      return new Response(null, {status: 303, headers: {...AUTH_CACHE_HEADERS,
+        Location: new URL("/recuperar?enlace=invalido", getSiteOrigin()).href, "Referrer-Policy": "no-referrer"}});
+    }
     if (error instanceof SupabaseConfigurationError) return response({ error: { code: "UNAVAILABLE", message: "El servicio no está disponible. Intenta nuevamente más tarde." } },503);
     if (error instanceof ServiceError) return response({ error: { code: error.code, message: error.message } },error.status);
     return response({ error: { code: "INTERNAL_ERROR", message: "Ocurrió un error inesperado. Intenta nuevamente." } },500);

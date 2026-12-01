@@ -1,5 +1,5 @@
 import type { AuthError, User } from "@supabase/supabase-js";
-import type { AuthLoginInput, AuthLoginResult, AuthLogoutResult, AuthRegisterInput, AuthRegisterResult } from "../types/database";
+import type { RecoveryEmailInput, RecoveryEmailResult, NewPasswordInput, NewPasswordResult, AuthLoginInput, AuthLoginResult, AuthLogoutResult, AuthRegisterInput, AuthRegisterResult } from "../types/database";
 import { SupabaseConfigurationError } from "../lib/supabase/config";
 import { choice, invalid, parse, ServiceError, text, type Client, type Rule } from "./core";
 
@@ -19,7 +19,9 @@ function authError(error: AuthError | null): void {
   if (error.status === 429) throw new ServiceError("RATE_LIMITED","Demasiados intentos. Espera un momento antes de volver a intentar.",429);
   if (error.code === "invalid_credentials") throw new ServiceError("INVALID_CREDENTIALS","Correo o contraseña incorrectos.",401);
   if (error.code === "email_not_confirmed") throw new ServiceError("EMAIL_NOT_CONFIRMED","Confirma tu correo antes de iniciar sesión.",403);
-  if (["weak_password","email_address_invalid","validation_failed"].includes(error.code ?? "")) invalid("Revisa el correo y los requisitos de la contraseña.");
+  if (error.code === "email_address_not_authorized") throw new ServiceError("UNAVAILABLE","El servicio de correo aún no admite este destinatario. Contacta a recepción.",503);
+  if (error.code === "weak_password") invalid("Elige una contraseña diferente y más segura.");
+  if (["email_address_invalid","validation_failed"].includes(error.code ?? "")) invalid("Revisa el correo y los requisitos de la contraseña.");
   throw new ServiceError("UNAVAILABLE","No fue posible completar la autenticación. Intenta nuevamente.",503);
 }
 export function getSiteOrigin(value = process.env.SITE_URL): string {
@@ -64,6 +66,25 @@ export function createAuthService(db: Client, options: { siteUrl?: string } = {}
         user: result.data.session && result.data.user ? summary(result.data.user) : null,
         requires_email_confirmation: !result.data.session,
       };
+    },
+    async requestRecovery(input: unknown): Promise<RecoveryEmailResult> {
+      const payload = parse<RecoveryEmailInput>(input, { email }, ["email"]);
+      const { error } = await db.auth.resetPasswordForEmail(payload.email, {
+        redirectTo: new URL("/api/auth/callback", getSiteOrigin(options.siteUrl)).href,
+      });
+      authError(error);
+      return { requested: true };
+    },
+    async savePassword(input: unknown): Promise<NewPasswordResult> {
+      const payload = parse<NewPasswordInput>(input, { password: password(8) }, ["password"]);
+      const { data, error } = await db.auth.getUser();
+      if (!data.user || error || data.user.is_anonymous) {
+        throw new ServiceError("UNAUTHENTICATED", "Solicita otro enlace para cambiar tu contraseña.", 401);
+      }
+      const result = await db.auth.updateUser(payload);
+      if (result.error?.code === "same_password") invalid("Elige una contraseña distinta de la actual.");
+      authError(result.error);
+      return { updated: true };
     },
     async logout(input: unknown = {}): Promise<AuthLogoutResult> {
       parse(input,{});

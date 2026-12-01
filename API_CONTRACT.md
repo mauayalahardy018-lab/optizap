@@ -211,9 +211,13 @@ Factoría `createAuthService(db)` en `src/services/auth.ts`; tipos compartidos A
 | --- | --- | --- | --- |
 | login(input) | POST /api/auth/login | AuthLoginInput: { email, password } | 200, data: AuthLoginResult; sesión escrita en cookies |
 | register(input) | POST /api/auth/register | AuthRegisterInput: { email, password, full_name } | 202 si requiere email, o 201 con sesión; data: AuthRegisterResult |
+| requestRecovery(input) | POST /api/auth/recover | RecoveryEmailInput: { email } | 200, data: { requested: true }. Guarda el verificador PKCE en el navegador. |
+| savePassword(input) | POST /api/auth/password | NewPasswordInput: { password } de 8 a 128 caracteres | 200, data: { updated: true }. Requiere una sesión verificada. |
 | logout(input?) | POST /api/auth/logout | Sin cuerpo o {} | 200, data: AuthLogoutResult; scope local |
 | confirmEmail(input) | GET /api/auth/confirm | token_hash, type=email/signup, next? | 303 con cookies al destino canónico |
 | exchangeCode(input) | GET /api/auth/callback | code, next? | 303 tras PKCE; requiere verificador del mismo navegador |
+
+Los callbacks inválidos solicitados como HTML redirigen a `/recuperar?enlace=invalido`. La API conserva el error JSON para clientes programáticos. `/confirmar-cuenta` admite las plantillas opcionales de confirmación descritas en SETUP_SUPABASE.md.
 
 La vista `/recuperar` solicita un correo mediante Supabase Auth. Para un intercambio PKCE de recuperación, el callback redirige a `/recuperar?cambiar=1`. El navegador que inició la solicitud conserva el verificador y el cambio de contraseña requiere una sesión válida.
 

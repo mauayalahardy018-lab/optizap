@@ -1,12 +1,12 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { getBrowserSupabaseClient } from "@/components/providers/apiClient";
+import { requestJson } from "@/components/providers/apiClient";
 
-export function RecoveryForm({ changing, callback }: { changing: boolean; callback: string }) {
+export function RecoveryForm({ changing, initialError }: { changing: boolean; initialError: string }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -14,18 +14,12 @@ export function RecoveryForm({ changing, callback }: { changing: boolean; callba
     setBusy(true);
     setError("");
     try {
-      const db = getBrowserSupabaseClient();
-      if (!db) throw new Error("El servicio de acceso no está disponible.");
       if (changing) {
         const password = String(fields.get("password"));
         if (password !== fields.get("confirm")) throw new Error("Las contraseñas deben coincidir.");
-        const result = await db.auth.updateUser({ password });
-        if (result.error) throw new Error("No pudimos guardar la contraseña. Usa una contraseña nueva o solicita otro enlace.");
+        await requestJson("/api/auth/password", {method: "POST", body: JSON.stringify({password})});
       } else {
-        const result = await db.auth.resetPasswordForEmail(String(fields.get("email")).trim(), { redirectTo: callback });
-        if (result.error) throw new Error(result.error.status === 429
-          ? "Espera unos minutos antes de solicitar otro correo."
-          : "No se pudo solicitar el correo de recuperación.");
+        await requestJson("/api/auth/recover", {method: "POST", body: JSON.stringify({email: String(fields.get("email")).trim()})});
       }
       form.reset();
       setDone(true);
@@ -37,7 +31,7 @@ export function RecoveryForm({ changing, callback }: { changing: boolean; callba
   }
   return <main className="operation max-w-lg">
     <h1>{changing ? "Nueva contraseña" : "Recuperar mi cuenta"}</h1>
-    {done ? <p role="status">{changing ? "Tu contraseña se guardó." : "Si el correo tiene cuenta, recibirás un enlace. Ábrelo en este navegador."}</p> :
+    {done ? <p role="status">{changing ? "Tu contraseña se guardó." : "Si el correo tiene cuenta, recibirás un enlace. Ábrelo en este mismo navegador y equipo. Si tu correo usa otro navegador, copia el enlace y pégalo aquí en la barra de direcciones."}</p> :
       <form onSubmit={submit}>
         {changing ? <>
           <label>Nueva contraseña<input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={128} required /></label>

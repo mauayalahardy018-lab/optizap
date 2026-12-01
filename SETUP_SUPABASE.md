@@ -175,3 +175,17 @@ Para ejecutar además los recorridos de navegador, compilar la app, definir OPTI
 5. Para el corte real, congelar movimientos en PcOptix, exportar el saldo final, repetir la conciliación por lote y hacer la primera venta supervisada. Ante una diferencia, detener capturas en Optizap, conservar los folios emitidos y conciliar con la copia de origen antes de reabrir una caja. Pacientes, saldos de clientes y ventas históricas necesitan un mapeo independiente si forman parte de la exportación autorizada.
 
 El ensayo automatizado usa una base PostgreSQL embebida desechable, la aplicación Next compilada, Auth simulado y un navegador. No requiere credenciales de la sucursal. Para ejecutarlo, habilitar OPTIZAP_UI_TEST=1 como se indica arriba.
+
+### Confirmaciones en el equipo de la óptica
+
+En el equipo de la óptica, SITE_URL está configurada como `http://127.0.0.1:3000`. Abrir ahí registro y recuperación. Las plantillas predeterminadas de Supabase requieren abrir el enlace en el navegador donde se inició la solicitud. El proyecto usa el servicio de correo predeterminado, limitado a los destinatarios del equipo. Para atender pacientes externos, configurar el SMTP de la óptica.
+
+Con SMTP personalizado, las plantillas pueden admitir un navegador diferente en ese mismo equipo. En “Reset password”, usar el siguiente enlace para las solicitudes locales. Para “Confirm sign up”, sustituir `tipo=recovery` por `tipo=signup` y cambiar el texto del enlace a “Confirmar mi correo”. Conservar el enlace estándar para otros destinos.
+
+```html
+{{ if eq .RedirectTo "http://127.0.0.1:3000/api/auth/callback" }}
+<a href="http://127.0.0.1:3000/confirmar-cuenta#tipo=recovery&amp;token_hash={{ .TokenHash }}">Elegir nueva contraseña</a>
+{{ else }}
+<a href="{{ .ConfirmationURL }}">Continuar</a>
+{{ end }}
+```

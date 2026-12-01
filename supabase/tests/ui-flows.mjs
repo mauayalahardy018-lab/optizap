@@ -9,6 +9,16 @@ export async function checkBrowserFlows(origin, cookieHeader, doctor) {
     const context = await browser.newContext();
     const page = await context.newPage();
     page.setDefaultTimeout(10000);
+    await page.goto(origin + "/recuperar");
+    await page.getByLabel("Correo electrónico").fill("test@example.test");
+    await page.getByRole("button", {name: "Enviar enlace"}).click();
+    await page.getByText(/Si el correo tiene cuenta/).waitFor();
+    await page.goto(origin + "/api/auth/callback?code=valid-code");
+    await page.getByLabel("Nueva contraseña", {exact: true}).fill("Updated-only-in-fixture");
+    await page.getByLabel("Confirmar contraseña").fill("Updated-only-in-fixture");
+    await page.getByRole("button", {name: "Guardar contraseña"}).click();
+    await page.getByText("Tu contraseña se guardó.").waitFor();
+    await context.clearCookies();
     await context.addCookies(
       cookieHeader.split("; ").map((pair) => {
         const i = pair.indexOf("=");

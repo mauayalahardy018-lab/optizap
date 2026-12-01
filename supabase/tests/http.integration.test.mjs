@@ -27,7 +27,8 @@ test('production Route Handlers with SSR cookies', async t => {
     res.setHeader('Content-Type','application/json');
     res.setHeader('x-supabase-api-version','2024-01-01');
     if(retailHandler && await retailHandler(req,res,body)) return;
-    if (req.url.startsWith('/auth/v1/user')) res.end(JSON.stringify(user));
+    if (req.url.startsWith('/auth/v1/recover')) res.end('{}');
+    else if (req.url.startsWith('/auth/v1/user')) res.end(JSON.stringify(user));
     else if (req.url.startsWith('/auth/v1/token')) {
       const grant = new URL(req.url,'http://stub').searchParams.get('grant_type');
       if (grant === 'refresh_token') res.end(JSON.stringify(authSession('refreshed')));
@@ -88,6 +89,14 @@ test('production Route Handlers with SSR cookies', async t => {
     return [...jar].map(([name,value])=>`${name}=${value}`).join('; ');
   };
   const post = (path,payload,cookie='') => fetch(`${base}${path}`,{method:'POST',headers:{'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify(payload)});
+  await t.test('expired browser callbacks lead to a new request while API clients retain the error', async () => {
+    const url = base + '/auth/callback?error=access_denied&error_code=otp_expired';
+    const browser = await fetch(url,{headers:{Accept:'text/html'},redirect:'manual'});
+    assert.equal(browser.status,303);
+    assert.equal(browser.headers.get('location'),new URL('/recuperar?enlace=invalido',base).href);
+    const api = await fetch(url,{redirect:'manual'});
+    assert.equal(api.status,400);
+  });
   await t.test('private views require a session and admin pages require the stored admin role', async () => {
     const guest = await fetch(new URL('/historial',base),{redirect:'manual'});
     assert.equal(guest.status,307);
@@ -166,6 +175,21 @@ test('production Route Handlers with SSR cookies', async t => {
     assert.equal(expired.status,400);
     const malicious = await fetch(`${base}/auth/confirm?token_hash=valid-token&type=email&next=https%3A%2F%2Fevil.test`,{redirect:'manual'});
     assert.equal(malicious.status,400); assert.equal(malicious.headers.get('location'),null);
+  });
+  await t.test('recovery sets a verifier, opens the password screen and authorizes a new password', async () => {
+    const request = await post('/auth/recover',{email:user.email});
+    assert.equal(request.status,200);
+    const jar = new Map();
+    const verifier = readCookies(jar,request);
+    assert.match(verifier,/code-verifier/);
+    const verify = await fetch(base + '/auth/callback?code=valid-code',{headers:{Cookie:verifier},redirect:'manual'});
+    assert.equal(verify.status,303);
+    assert.equal(verify.headers.get('location'),new URL('/recuperar?cambiar=1',base).href);
+    const session = readCookies(jar,verify);
+    assert.equal((await post('/auth/password',{password:'Only-in-fixture'})).status,401);
+    const changed = await post('/auth/password',{password:'Only-in-fixture'},session);
+    assert.equal(changed.status,200);
+    assert.ok(calls.some(c=>c.method==='PUT' && c.path.startsWith('/auth/v1/user') && c.body?.password==='Only-in-fixture'));
   });
   await t.test('PKCE callback uses the signup verifier cookie',async () => {
     const registration = await post('/auth/register',{email:user.email,password:'Test-password-123',full_name:'Client'});
