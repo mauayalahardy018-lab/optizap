@@ -38,7 +38,7 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
         const url = new URL(req.url, origin),
           table = url.pathname.split("/").pop();
         if (
-          !["import_stock", "checkout", "sales", "frames", "lenses", "profiles"].includes(
+          !["import_stock", "checkout", "sales", "frames", "lenses", "profiles", "patients"].includes(
             table,
           )
         )
@@ -61,6 +61,15 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
               res.setHeader("Content-Range", "0-" + (rows.length - 1) + "/" + rows.length);
               return rows;
             }
+            if (table === "patients") {
+              if (req.method === "POST") {
+                const {rows} = await tx.query("insert into public.patients(full_name,birth_date,phone) values ($1,$2,$3) returning *", [body.full_name,body.birth_date,body.phone]);
+                return rows[0];
+              }
+              const {rows} = await tx.query("select * from public.patients order by full_name,id");
+              res.setHeader("Content-Range", rows.length ? "0-" + (rows.length - 1) + "/" + rows.length : "*/0");
+              return rows;
+            }
             if (table === "import_stock")
               return (
                 await tx.query("select public.import_stock($1,$2) v", [
@@ -71,8 +80,8 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
             if (table === "checkout")
               return (
                 await tx.query(
-                  "select public.checkout($1,$2) v",
-                  [body.p_id, JSON.stringify(body.p_items)],
+                  "select public.checkout($1,$2,$3) v",
+                  [body.p_id, JSON.stringify(body.p_items), body.p_terminal_reference ?? null],
                 )
               ).rows[0].v;
             if (table === "sales")
@@ -140,6 +149,14 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
     await recipient.getByRole("combobox").selectOption("vendedor");
     await recipient.getByText("Recepción / Ventas", {exact: true}).waitFor();
     assert.equal((await db.query("select role from public.profiles where id=$1", [staffId])).rows[0].role, "vendedor");
+    await page.goto(origin + "/citas");
+    await page.getByText("Registrar paciente o vincular cuenta", {exact: true}).click();
+    await page.getByText(/No hay cuentas de cliente disponibles/).waitFor();
+    assert.ok(await page.getByRole("button", {name: "Vincular", exact: true}).isDisabled());
+    await page.getByLabel("Nombre completo", {exact: true}).fill("Paciente de ensayo");
+    await page.getByRole("button", {name: "Registrar", exact: true}).click();
+    await page.getByText("Paciente registrado.", {exact: true}).waitFor();
+    assert.equal((await db.query("select count(*)::int total from public.patients where full_name=$1", ["Paciente de ensayo"])).rows[0].total, 1);
     await page.goto(origin + "/dashboard/inventario");
     await page.getByLabel("Archivo CSV").setInputFiles({
       name: "armazones.csv", mimeType: "text/csv",
@@ -171,8 +188,11 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
     const scan = page.getByLabel("SKU o código de barras");
     await scan.fill("0000142");
     await scan.press("Enter");
+    await page.getByLabel("Forma de cobro").selectOption("terminal");
+    assert.ok(await page.getByRole("button", {name: "Registrar cobro aprobado con tarjeta"}).isDisabled());
+    await page.getByLabel("Folio de aprobación").fill("004821");
     await context.setOffline(true);
-    await page.getByRole("button", { name: "Registrar venta cobrada" }).click();
+    await page.getByRole("button", {name: "Registrar cobro aprobado con tarjeta"}).click();
     await page.getByText(/Venta pendiente de verificación/).waitFor();
     await page.reload();
     await page
@@ -193,6 +213,7 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
       .getByRole("dialog")
       .getByText(/DRILL-1/)
       .waitFor();
+    await page.getByRole("dialog").getByText("Aprobación 004821", {exact: true}).waitFor();
     const pdf = await page.pdf({
       width: "80mm",
       height: "130mm",
@@ -204,11 +225,12 @@ export async function retailDrill(origin, cookieHeader, actor, connect) {
     ).rows[0].stock;
     const sales = (
       await db.query(
-        "select count(*)::int n,sum(total) total from public.sales",
+        "select count(*)::int n,sum(total) total,max(terminal_reference) reference from public.sales",
       )
     ).rows[0];
     assert.equal(stock, 2);
     assert.equal(sales.n, 1);
+    assert.equal(sales.reference, "004821");
     assert.equal(Number(sales.total), 130);
   } finally {
     connect("cliente", null);
