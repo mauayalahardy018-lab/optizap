@@ -17,12 +17,24 @@ import {
 import { productKind } from "./catalog";
 import type { InventoryAdjustment, Json, SaleItem } from "../types/database";
 
+export async function terminalPaymentAvailability(db: Client) {
+  await requireProfile(db, ["admin", "vendedor"]);
+  const {error} = await db.from("sales").select("terminal_reference").limit(0);
+  if (error?.code === "42703") return {available: false};
+  fail(error);
+  return {available: true};
+}
+
 export async function checkout(db: Client, input: unknown) {
   await requireProfile(db, ["admin", "vendedor"]);
-  const sale = parse<{ id: string; items: SaleItem[] }>(
+  const sale = parse<{ id: string; items: SaleItem[]; terminal_reference?: string }>(
     input,
     {
       id: uuid,
+      terminal_reference: value => {
+        if (typeof value !== "string" || !/^[A-Za-z0-9-]{4,12}$/.test(value)) invalid("Revisa el folio de aprobación de la terminal.");
+        return value;
+      },
       items: (value) => {
         if (!Array.isArray(value) || value.length < 1 || value.length > 100)
           invalid("Incluye de 1 a 100 artículos.");
@@ -45,6 +57,7 @@ export async function checkout(db: Client, input: unknown) {
   const result = await db.rpc("checkout", {
     p_id: sale.id,
     p_items: sale.items,
+    ...(sale.terminal_reference && {p_terminal_reference: sale.terminal_reference}),
   });
   fail(result.error);
   const { request_items, ...receipt } = found(result.data);
@@ -55,21 +68,22 @@ export async function receiptById(db: Client, id: string) {
   uuid(id, "folio");
   const result = await db
     .from("sales")
-    .select("id,cashier_id,created_at,items,total")
+    .select("*")
     .eq("id", id)
     .maybeSingle();
   fail(result.error);
-  return found(result.data);
+  const {request_items, ...receipt} = found(result.data);
+  return receipt;
 }
 export async function recentSales(db: Client) {
   await requireProfile(db, ["admin", "vendedor"]);
   const result = await db
     .from("sales")
-    .select("id,cashier_id,created_at,items,total")
+    .select("*")
     .order("created_at", { ascending: false })
     .limit(50);
   fail(result.error);
-  return result.data ?? [];
+  return (result.data ?? []).map(({request_items, ...receipt}) => receipt);
 }
 export async function adjustStock(
   db: Client,

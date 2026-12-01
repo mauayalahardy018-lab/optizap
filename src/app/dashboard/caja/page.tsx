@@ -9,10 +9,10 @@ import {
 import { useRole } from "@/components/providers/RoleProvider";
 import { useResource } from "@/components/providers/useResource";
 import { PrintSlip } from "@/components/PrintSlip";
-import type { ProductKind, SaleItem, SaleReceipt } from "@/types/database";
+import type { ProductKind, SaleItem, SaleReceipt, TerminalPaymentAvailability } from "@/types/database";
 
 type Item = SaleItem & { name: string; sku: string; barcode: string | null };
-type Draft = { id: string; items: Item[]; pending: boolean };
+type Draft = { id: string; items: Item[]; pending: boolean; card?: boolean; reference?: string };
 const newDraft = (): Draft => ({
   id: crypto.randomUUID(),
   items: [],
@@ -21,6 +21,7 @@ const newDraft = (): Draft => ({
 const money = (v: number) =>
   v.toLocaleString("es-MX", { style: "currency", currency: "MXN" });
 const history = () => requestJson<SaleReceipt[]>("/api/sales");
+const terminalAvailability = () => requestJson<TerminalPaymentAvailability>("/api/sales/terminal");
 const snapshotKey = "optizap-public-products-v1";
 async function loadItems() {
   const groups = await Promise.all(
@@ -66,6 +67,7 @@ function Ticket({ sale }: { sale: SaleReceipt }) {
             money(p.price) +
             " c/u",
         ),
+        ...(sale.terminal_reference ? ["Pago con tarjeta · Terminal bancaria", "Aprobación " + sale.terminal_reference] : []),
         "Total MXN " + money(sale.total),
       ]}
     />
@@ -103,6 +105,7 @@ function Cashier({ userId }: { userId: string }) {
     [receipt, setReceipt] = useState<SaleReceipt | null>(null),
     [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const terminal = useResource(terminalAvailability, version);
   const catalog = useResource(loadItems, version),
     sales = useResource(history, version);
   const input = useRef<HTMLInputElement>(null);
@@ -157,6 +160,7 @@ function Cashier({ userId }: { userId: string }) {
     }
     keep({
       ...draft,
+      reference: "",
       items: line
         ? draft.items.map((p) =>
             p === line ? { ...p, quantity: p.quantity + 1 } : p,
@@ -169,6 +173,7 @@ function Cashier({ userId }: { userId: string }) {
   }
   async function submit() {
     if (!draft || !draft.items.length || lock.current) return;
+    if (draft.card && !/^[A-Za-z0-9-]{4,12}$/.test(draft.reference ?? "")) return;
     lock.current = true;
     setBusy(true);
     setMessage("");
@@ -182,6 +187,7 @@ function Cashier({ userId }: { userId: string }) {
         method: "POST",
         body: JSON.stringify({
           id: draft.id,
+          ...(draft.card && {terminal_reference: draft.reference}),
           items: draft.items.map(({ id, kind, quantity, price }) => ({
             id,
             kind,
@@ -201,7 +207,7 @@ function Cashier({ userId }: { userId: string }) {
         keep({ ...draft, pending: false });
         refresh((v) => v + 1);
         setMessage(
-          err.message + " Retira y vuelve a escanear las líneas afectadas.",
+          err.message + (draft.card ? " Revisa y concilia el comprobante bancario antes de modificar la venta. El cobro ya fue aprobado en la terminal." : " Retira y vuelve a escanear las líneas afectadas."),
         );
       } else
         setMessage(
@@ -256,7 +262,7 @@ function Cashier({ userId }: { userId: string }) {
               <button
                 disabled={draft.pending || busy}
                 onClick={() =>
-                  keep({ ...draft, items: draft.items.filter((i) => i !== p) })
+                  keep({ ...draft, reference: "", items: draft.items.filter((i) => i !== p) })
                 }
               >
                 Quitar {p.sku}
@@ -267,10 +273,26 @@ function Cashier({ userId }: { userId: string }) {
             Total MXN{" "}
             {money(draft.items.reduce((n, p) => n + p.price * p.quantity, 0))}
           </p>
-          <button disabled={!draft.items.length || busy} onClick={submit}>
+          <label>Forma de cobro
+            <select value={draft.card ? "terminal" : "general"} disabled={busy || draft.pending}
+              onChange={e => keep({...draft, card: e.target.value === "terminal", reference: ""})}>
+              <option value="general">Venta cobrada sin terminal</option>
+              <option value="terminal" disabled={!terminal.data?.available}>Tarjeta · Terminal bancaria</option>
+            </select>
+          </label>
+          {draft.card && <>
+            <p>Ingresa el total en la terminal bancaria. Cuando indique «Aprobada», captura el folio del comprobante.</p>
+            <label>Folio de aprobación
+              <input value={draft.reference ?? ""} maxLength={12} autoComplete="off" placeholder="Ej. 004821"
+                disabled={busy || draft.pending}
+                onChange={e => keep({...draft, reference: e.target.value.trim()})} />
+            </label>
+            <small>Usa de 4 a 12 letras, números o guiones del folio.</small>
+          </>}
+          <button disabled={!draft.items.length || busy || (!!draft.card && !/^[A-Za-z0-9-]{4,12}$/.test(draft.reference ?? ""))} onClick={submit}>
             {draft.pending
               ? "Verificar venta pendiente"
-              : "Registrar venta cobrada"}
+              : draft.card ? "Registrar cobro aprobado con tarjeta" : "Registrar venta cobrada"}
           </button>
         </section>
       )}

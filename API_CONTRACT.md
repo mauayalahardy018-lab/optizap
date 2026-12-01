@@ -375,3 +375,7 @@ La tabla sales es de solo lectura para la Data API autenticada, con RLS. Guarda 
 - [x] (Solicitud Frontend) GET /api/users y PATCH /api/users/:id/role para listar profiles y cambiar roles desde /dashboard/usuarios con sesión Admin. Adaptación de updateUserRole documentada en sección 7.
 - [x] Estados de citas scheduled/confirmed/completed/cancelled: alta scheduled, endpoint de confirmación/completado/cancelación, permisos vendedor/Recepción y transiciones documentadas. Se conserva no_show del esquema existente.
 - [x] Expediente OD/OI con visual_acuity y pupillary_distance_mm monocular: entradas/salidas documentadas y roundtrip verificado en servicios y PostgreSQL.
+
+### Cobro en terminal bancaria de sucursal
+
+Admin y vendedor consultan `GET /api/sales/terminal` (data.available) antes de registrar pagos con terminal. Tras la aprobación en el dispositivo, `POST /api/sales` admite además `terminal_reference`, folio alfanumérico de 4 a 12 caracteres que admite guiones y conserva ceros iniciales. Al omitirlo se mantiene el flujo anterior. El alta, la consulta, la lista y la reimpresión conservan la referencia si existe. Repetir la misma solicitud devuelve la venta existente. Cambiar la referencia con el mismo UUID devuelve 409. La autorización bancaria ocurre en el dispositivo externo.

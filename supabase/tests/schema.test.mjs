@@ -109,6 +109,14 @@ test('Optizap migrations, constraints and RLS', async t => {
     assert.equal((await rows("select stock from public.frames where sku='TEST-FRAME'"))[0].stock,1);
     await denied(()=>pay(uid(799),[{...saleLines[0],quantity:1}]),'23505');
   }));
+  await t.test('seller records approval atomically and retries without reducing stock again',()=>as('authenticated',reception,async()=>{
+    const card = ref => db.query('select public.checkout($1,$2::jsonb,$3) as ticket',[uid(811),JSON.stringify(saleLines),ref]);
+    const first = (await card('004821')).rows[0].ticket;
+    assert.equal(first.terminal_reference,'004821');
+    assert.deepEqual((await card('004821')).rows[0].ticket,first);
+    assert.equal((await rows("select stock from public.frames where sku='TEST-FRAME'"))[0].stock,1);
+    await denied(()=>card('004822'),'23505');
+  }));
   await t.test('a failed second line rolls back the first stock decrement',()=>as('authenticated',reception,async()=>{
     await db.exec('savepoint before_sale');
     await denied(()=>pay(uid(800),[...saleLines,{id:uid(999),kind:'lenses',price:1,quantity:1}]),'P0409');

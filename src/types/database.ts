@@ -160,7 +160,7 @@ export type Database = {
     };
     Views: { [_ in never]: never };
     Functions: {
-      checkout: { Args:{p_id:string;p_items:Json}; Returns:SaleRow };
+      checkout: { Args:{p_id:string;p_items:Json;p_terminal_reference?:string}; Returns:SaleRow };
       import_stock: { Args:{p_rows:Json;p_preview:boolean}; Returns:ImportSummary };
       get_available_slots: {
         Args: { p_date: string; p_optometrist_id: string; p_duration_minutes?: number };
@@ -185,7 +185,8 @@ export type Database = {
   };
 };
 export type SaleItem = { kind:ProductKind; id:string; quantity:number; price:number };
-export type SaleReceipt = { id:string; cashier_id:string; created_at:string; items:(SaleItem & {sku:string;name:string;stock_before:number;stock_after:number})[]; total:number };
+export type TerminalPaymentAvailability = { available: boolean };
+export type SaleReceipt = { terminal_reference:string|null; id:string; cashier_id:string; created_at:string; items:(SaleItem & {sku:string;name:string;stock_before:number;stock_after:number})[]; total:number };
 export type SaleRow = SaleReceipt & {request_items:SaleItem[]};
 export type ImportSummary = {products:number;units:number;value_mxn:number;preview:boolean};
 export type TableName = keyof Database["public"]["Tables"];
